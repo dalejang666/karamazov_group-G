@@ -9,28 +9,33 @@ let typingIndex = 0;
 let detailTypingIndex = 0;
 let photoAlpha = 0;
 let pictures = {};
-let storyText = "탐욕스러운 아버지 표도르와\n" +
-    "서로 다른 성격을 지닌 세 아들.\n\n" +
-    "돈과 사랑, 신앙을 둘러싼 갈등 속에서\n" +
-    "아버지 표도르가 살해되고,\n" +
-    "장남 드미트리가 용의자로 체포된다.\n\n" +
-    "당신이 그들의 입장이었다면\n" +
-    "어떤 선택을 했을까?";
+let clickSound;
+let clickTargets = [];
+let storyText = "러시아의 한 지방 도시.\n" +
+    "이곳에 카라마조프가의 세 형제가 모였다.\n\n" +
+    "장남 드미트리는 아버지 표도르와 재산으로 다투고,\n" +
+    "그루셴카를 두고도 아버지와 경쟁한다.\n\n" +
+    "둘째 이반은 대학을 나와 신문에 글을 쓴다.\n" +
+    "죄 없는 아이들의 고통을 보며,\n" +
+    "그런 희생을 요구하는 신의 질서에 반발한다.\n\n" +
+    "막내 알료샤는 수도원의 수련생이다.\n" +
+    "조시마 장로를 따르며 남을 쉽게 단죄하지 않고,\n" +
+    "가족과 마을 사람들의 고민을 듣고 돕는다.";
 
 // 인물 소개는 게임 시작 전 안내용 요약이다.
 let characterInfo = [
     {name:"드미트리", fullName:"드미트리 카라마조프", role:"장남", theme:"욕망과 책임",
      intro:"충동적이고 열정적인 카라마조프가의 장남.\n아버지와 재산 문제로 갈등하고 있으며,\n약혼녀 카테리나가 있지만 그루셴카를 사랑한다.\n\n사랑과 돈, 명예와 양심 사이에서\n당신은 어떤 선택을 내릴 것인가?",
-     relation:"표도르 : 아버지\n카테리나 : 약혼녀\n그루셴카 : 사랑하는 여인", start:"아버지와의 재산 분쟁과 그루셴카를 둘러싼 갈등에서 시작한다."},
+     relation:"표도르 : 아버지이자 그루셴카를 둘러싼 연적\n카테리나 : 약혼녀\n그루셴카 : 구애하고 있는 여인\n이반 : 동생\n알료샤 : 막내동생", start:"아버지와의 재산 분쟁과 그루셴카를 둘러싼 갈등에서 시작한다."},
     {name:"이반", fullName:"이반 카라마조프", role:"차남", theme:"사상과 책임",
-     intro:"신과 인간의 도덕에 끊임없이 질문하는 지식인.\n가족들의 갈등을 이성적으로 판단하려 하지만,\n자신의 사상이 타인에게 미치는 영향을 마주한다.\n\n생각을 말하는 것과 행동에 책임지는 것.\n그 사이에서 당신은 무엇을 선택할 것인가?",
-     relation:"알료샤 : 동생\n드미트리 : 형\n스메르자코프 : 자신의 사상에 영향을 받은 인물", start:"마을의 술집에서 동생 알료샤와 대화를 나누게 된다."},
+     intro:"모스크바에서 대학을 마치고 신문에 글을 쓰는 청년.\n아이들의 고통을 신의 뜻으로 받아들이지 못한다.\n영혼이 죽음 뒤에도 살아남지 않는다면,\n무엇을 근거로 선하게 살아야 하는지 고민한다.\n\n아버지 집에 머물지만 가족에게 쉽게 속내를 보이지 않는다.",
+     relation:"드미트리 : 이복형. 충동적인 군인 출신\n알료샤 : 같은 어머니에게서 태어난 동생. 수도원 수련생\n스메르쟈코프 : 아버지 집 하인. 이복형제라는 소문이 있다", start:"마을의 술집에서 동생 알료샤와 대화를 나누게 된다."},
     {name:"알료샤", fullName:"알료샤 카라마조프", role:"막내", theme:"믿음과 행동",
-     intro:"사랑과 믿음을 중요하게 여기는 카라마조프가의 막내.\n조시마 장로의 가르침을 따르며,\n갈등하는 가족들 중 누구도 버리고 싶어 하지 않는다.\n\n그러나 선한 마음만으로 모든 문제를 해결할 수는 없다.\n당신은 믿음을 어떻게 행동으로 옮길 것인가?",
-     relation:"조시마 장로 : 정신적 스승\n드미트리 : 큰형\n이반 : 둘째 형", start:"수도원에서 벌어지는 아버지와 드미트리의 갈등을 마주한다."},
-    {name:"그루셴카", fullName:"그루셴카", role:"내연녀", theme:"상처와 선택",
-     intro:"과거 사랑했던 남자에게 버림받은 상처를 지닌 여인.\n표도르와 드미트리 부자의 구애를 받으며,\n오래전 자신을 떠났던 남자의 소식을 듣게 된다.\n\n복수와 사랑, 그리고 자신의 삶 사이에서\n당신은 어떤 미래를 선택할 것인가?",
-     relation:"드미트리 : 자신을 사랑하는 남자\n표도르 : 드미트리의 아버지이자 구애자\n카테리나 : 드미트리의 약혼녀", start:"드미트리의 약혼녀 카테리나를 만나러 가면서 시작한다."}
+     intro:"스무 살의 수도원 수련생. 본명은 알렉세이다.\n조시마 장로를 스승으로 따르며 살아간다.\n형들이 속내를 털어놓는 상대지만,\n누구의 말을 믿을지는 스스로 판단해야 한다.\n\n가족과 마을 사람들을 직접 찾아가 돕고자 한다.",
+     relation:"조시마 장로 : 수도원의 노수도사. 정신적 스승\n드미트리 : 어머니가 다른 큰형. 군인 출신\n이반 : 같은 어머니에게서 태어난 형. 신문에 글을 쓴다\n표도르 : 아버지. 드미트리와 재산 문제로 다툰다\n라키틴 : 신학교 학생. 수도원을 드나드는 지인", start:"수도원에서 벌어지는 아버지와 드미트리의 갈등을 마주한다."},
+    {name:"그루셴카", fullName:"그루셴카", role:"부자의 구애를 받는 여인", theme:"상처와 선택",
+     intro:"본명은 아그라페나. 그루셴카는 애칭이다.\n옛 연인은 폴란드인 무샬로비치다.\n다섯 해 전 자신을 버린 그를 기다려 왔다.\n표도르와 드미트리 부자의 구애를 받지만,\n누구와 살겠다고 약속하지 않았다.\n옛 연인의 소식을 기다리며 카테리나를 만난다.",
+     relation:"드미트리 : 자신에게 구애하는 군인 출신 청년\n표도르 : 드미트리의 아버지. 자신에게도 구애한다\n카테리나 : 드미트리의 약혼녀\n알료샤 : 드미트리의 막내동생. 수도원 수련생\n라키틴 : 사촌인 신학교 학생. 친척 관계를 숨기고 싶어 한다", start:"드미트리의 약혼녀 카테리나를 만나러 가면서 시작한다."}
 ];
 
 // 2. 대본 속 사진 경로를 모아서 불러오기
@@ -50,13 +55,21 @@ function preload() {
 }
 
 let loadingPictures = 0;
+let totalPictures = 0;
+let pictureProgress = 0;
+let loadingCompleteFrames = 0;
 let failedPictures = [];
+
+function picturesLoading() {
+    return loadingPictures>0 || (totalPictures>0 && loadingCompleteFrames<15);
+}
 
 function loadStoryPictures(paths) {
     for (let path of paths) {
         if (Object.prototype.hasOwnProperty.call(pictures, path)) continue;
         pictures[path] = null;
         loadingPictures++;
+        totalPictures++;
         loadImage(path, function(img) {
             pictures[path] = img;
             loadingPictures--;
@@ -69,6 +82,10 @@ function loadStoryPictures(paths) {
 }
 function setup() {
     createCanvas(1280, 720);
+    clickSound = loadSound('assets/audio/click.ogg', function() {
+        clickSound.setVolume(0.22);
+        clickSound.playMode('restart');
+    }, function() { clickSound = null; });
     loadDmitriPictures();
     loadIvanPictures();
     loadAlyoshaPictures();
@@ -82,11 +99,15 @@ function characterPortrait(index) {
     if (index === 3) return grushenkaGame.portrait();
 }
 function draw() {
+    clickTargets.length = 0;
     background(25,21,18);
     noStroke();
-    if (loadingPictures > 0) {
+    cursor(ARROW);
+    if (picturesLoading()) {
         fill(242,229,206); textAlign(CENTER,CENTER); textSize(25);
-        text('장면 사진 불러오는 중… ' + loadingPictures,640,360);
+        text('장면 사진 불러오는 중… ' + pictureProgress + '%',640,360);
+        if (pictureProgress===100) loadingCompleteFrames++;
+        pictureProgress=floor((totalPictures-loadingPictures)/totalPictures*100);
         return;
     }
     if (screen === 0) mainScreen();
@@ -99,22 +120,55 @@ function draw() {
     else if (screen === 7) endingRequestScreen();
     else if (screen === 8) newEndingScreen();
     else if (screen === 9) comparisonScreen();
+    else if (screen === 10) readingHistoryScreen();
 }
 
 // 3. 공통 화면 도구
-function button(label,x,y,w,h,enabled=true) {
-    noStroke();
-    if (enabled) fill(185,154,101); else fill(80,75,70);
+function button(label,x,y,w,h,enabled=true,fontSize=20) {
+    if (enabled) clickTargets.push([x,y,w,h]);
+    push();
+    let hovered = enabled && hit(x,y,w,h);
+    if (hovered) {
+        stroke(255,239,207); strokeWeight(3);
+        fill(202,173,122); cursor(HAND);
+    } else {
+        noStroke();
+        if (enabled) fill(185,154,101); else fill(80,75,70);
+    }
     rect(x,y,w,h,8);
-    fill(25,21,18);
+    noStroke();
+    if (enabled) fill(25,21,18); else fill(205,197,183);
     textAlign(CENTER,CENTER);
-    textSize(20);
-    textLeading(24);
+    textSize(fontSize);
+    textLeading(fontSize+4);
     // 긴 선택지도 버튼 안에서 줄바꿈
     text(label,x+12,y+4,w-24,h-8);
+    pop();
+}
+let previousDialogueY=435;
+function previousDialogueButton(enabled,choosing=false) {
+    previousDialogueY=choosing ? 110 : 435;
+    button('이전 대화로 돌아가기',60,previousDialogueY,230,36,enabled,16);
 }
 function hit(x,y,w,h) {
     return mouseX>=x && mouseX<=x+w && mouseY>=y && mouseY<=y+h;
+}
+function hoverOutline(x,y,w,h,radius=10) {
+    clickTargets.push([x,y,w,h]);
+    if (!hit(x,y,w,h)) return;
+    push(); noFill(); stroke(255,239,207); strokeWeight(3);
+    rect(x,y,w,h,radius); cursor(HAND); pop();
+}
+function playClick() {
+    if (!clickSound || !clickSound.isLoaded()) return;
+    userStartAudio();
+    clickSound.play();
+}
+function choiceHint(message) {
+    if (!message) return;
+    push(); noStroke(); fill(48,40,32); rect(180,570,920,95,8);
+    fill(242,229,206); textAlign(LEFT,TOP); textSize(19); textLeading(28);
+    text(message,202,588,876,60); pop();
 }
 function pictureFit(path,x,y,w,h,opacity=255) {
     let img = pictures[path];
@@ -153,8 +207,8 @@ function storyScreen() {
     textAlign(LEFT,TOP); fill(195,174,143); textSize(30);
     text('카라마조프가의 형제들',70,160);
     if (frameCount % typingSpeed === 0 && typingIndex < storyText.length) typingIndex++;
-    fill(242,229,206); textSize(23); textLeading(38);
-    text(storyText.substring(0,typingIndex),70,220);
+    fill(242,229,206); textSize(21); textLeading(28);
+    text(storyText.substring(0,typingIndex),70,220,530,370);
     if (typingIndex < storyText.length) {
         fill(150,135,115); textSize(16);
         text('화면을 클릭하면 전체 내용을 볼 수 있습니다.',70,600);
@@ -169,19 +223,27 @@ function relationBox(name,x,y) {
     text(name,x+80,y+35);
 }
 function drawRelationship() {
+    push();
     noStroke(); fill(195,174,143); textSize(28); textAlign(CENTER,CENTER);
     text('인물 관계도',930,175);
     stroke(150,130,100); strokeWeight(2);
-    line(930,270,930,310); line(730,310,1130,310);
+    line(930,290,930,310); line(730,310,1130,310);
     line(730,310,730,350); line(930,310,930,350); line(1130,310,1130,350);
-    // 연인 연결선은 왼쪽으로 우회해 글자와 겹치지 않게 한다.
-    line(650,385,630,385); line(630,385,630,515); line(630,515,650,515);
-    relationBox('표도르',850,200); relationBox('드미트리',650,350);
+    stroke(193,136,104);
+    line(850,255,630,255); line(630,255,630,385); line(630,385,650,385);
+    stroke(200,168,113);
+    line(690,420,690,555); line(690,555,850,555);
+    line(850,555,838,548); line(850,555,838,562);
+    line(1010,255,1230,255); line(1230,255,1230,555); line(1230,555,1010,555);
+    line(1010,555,1022,548); line(1010,555,1022,562);
+    relationBox('표도르',850,220); relationBox('드미트리',650,350);
     relationBox('이반',850,350); relationBox('알료샤',1050,350);
-    relationBox('그루셴카',650,480);
+    relationBox('그루셴카',850,520);
     fill(195,174,143); textSize(16);
-    text('아버지',1050,235); text('장남',730,440); text('차남',930,440);
-    text('막내',1130,440); text('연인',675,465);
+    text('아버지',930,205); text('장남',730,440); text('차남',930,440);
+    text('막내',1130,440);
+    text('연적',730,235); text('구애',790,535); text('구애',1190,535);
+    pop();
 }
 
 // 6. 인물 선택 화면
@@ -201,6 +263,7 @@ function characterScreen() {
             noFill(); stroke(220,185,115); strokeWeight(5);
             rect(x,150,260,420,10); noStroke();
         }
+        hoverOutline(x,150,260,420);
     }
     button('이전',50,40,130,50);
     button('다음',950,610,260,65,selectedCharacter!==0);
@@ -216,17 +279,18 @@ function characterDetailScreen() {
     photoAlpha = min(255,photoAlpha+5);
     pictureFit(characterPortrait(selectedCharacter-1),80,130,380,520,photoAlpha);
     textAlign(LEFT,TOP); fill(195,174,143); textSize(20);
-    text(info.role+' · '+info.theme,530,100);
+    text(info.role+' / '+info.theme,530,100);
     fill(242,229,206); textSize(45); text(info.fullName,530,140);
     stroke(140,120,90); strokeWeight(1); line(530,210,1210,210); noStroke();
     if (frameCount % typingSpeed === 0 && detailTypingIndex < info.intro.length) detailTypingIndex++;
     fill(242,229,206); textSize(22); textLeading(30);
     text(info.intro.substring(0,detailTypingIndex),530,235);
     if (detailTypingIndex === info.intro.length) {
-        fill(195,174,143); textSize(25); text('주요 관계',530,435);
-        fill(242,229,206); textSize(19); textLeading(27); text(info.relation,530,475);
-        fill(195,174,143); textSize(25); text('이야기의 시작',530,570);
-        fill(242,229,206); textSize(18); textLeading(24); text(info.start,530,605,390,80);
+        fill(195,174,143); textSize(25); text('주요 관계',530,425);
+        fill(242,229,206); textSize(19); textLeading(24); text(info.relation,530,462);
+        let startY=max(570,462+info.relation.split('\n').length*24+10);
+        fill(195,174,143); textSize(25); text('이야기의 시작',530,startY);
+        fill(242,229,206); textSize(18); textLeading(24); text(info.start,530,startY+35,390,65);
     }
     button('이전',50,40,130,50);
     button('이야기 시작',950,630,260,65,detailTypingIndex===info.intro.length);
@@ -248,7 +312,8 @@ function gameMousePressed() {
 }
 
 function mousePressed() {
-    if (loadingPictures > 0) return;
+    if (picturesLoading()) return;
+    if (clickTargets.some(function(area) { return hit(...area); })) playClick();
     if (screen===0) {
         if (hit(490,520,300,70)) { screen=1; typingIndex=0; }
     } else if (screen===1) {
@@ -272,7 +337,11 @@ function mousePressed() {
             screen=4;
         } else { detailTypingIndex=info.intro.length; photoAlpha=255; }
     } else if (screen===4) {
-        if (hit(1030,20,200,50)) {
+        if (hit(60,previousDialogueY,230,36)) {
+            activeGame().previousDialogue();
+        } else if (hit(195,20,150,50)) {
+            openReadingHistory();
+        } else if (hit(1030,20,200,50)) {
             openChoiceHistory(4);
         } else if (!activeGame().isFinished() && hit(50,20,130,50)) {
             screen = 5;
@@ -284,6 +353,7 @@ function mousePressed() {
     else if (screen===7) endingRequestMouse();
     else if (screen===8) newEndingMouse();
     else if (screen===9) comparisonMouse();
+    else if (screen===10) readingHistoryMouse();
 }
 
 
@@ -311,6 +381,7 @@ function pauseScreen() {
     button('선택 기록 확인',450,330,380,65);
     button('처음부터 다시 시작',450,415,380,65);
     button('메인 화면으로',450,500,380,65);
+    button('대화 목록',450,585,380,55,activeGame().getReadingHistory().length>0);
 }
 
 function pauseMousePressed() {
@@ -323,12 +394,66 @@ function pauseMousePressed() {
             activeGame().startStory();
             screen = 4;
         }
+    } else if (hit(450,585,380,55)) {
+        openReadingHistory();
     } else if (hit(450,500,380,65)) {
         if (confirm('현재 진행 기록을 잃게 됩니다. 메인 화면으로 돌아갈까요?')) {
             selectedCharacter = 0;
             screen = 0;
         }
     }
+}
+
+function dialogueReplayScreen(entry,index,count,finished) {
+    textAlign(CENTER,CENTER); fill(195,174,143); textSize(21); textLeading(26);
+    text(entry.title,360,12,650,60);
+    if (!finished) button('일시정지',50,20,130,50);
+    button('대화 목록',195,20,150,50,activeGame().getReadingHistory().length>0);
+    button('선택 기록',1030,20,200,50);
+    pictureFit(entry.image,60,80,1160,390);
+    previousDialogueButton(index>0);
+    button('현재 대화',1030,422,170,45);
+    fill(48,40,32); rect(60,485,1160,190,10);
+    hoverOutline(60,485,1160,190);
+    fill(242,229,206); textAlign(LEFT,TOP); textSize(22); textLeading(30);
+    text(entry.text,85,505,1110,145);
+    fill(195,174,143); textAlign(RIGHT,CENTER); textSize(16);
+    text((index+1)+' / '+count,1195,660);
+    text(index<count-1?'클릭하여 다음 대화 ▼':'클릭하여 현재 대화로 ▼',1100,660);
+}
+
+let readingHistory=[];
+let readingPage=0;
+
+function openReadingHistory() {
+    let records=activeGame().getReadingHistory();
+    if (!records.length) return;
+    readingHistory=records;
+    readingPage=records.length-1;
+    screen=10;
+}
+
+function readingHistoryScreen() {
+    let entry=readingHistory[readingPage];
+    textAlign(CENTER,CENTER); fill(242,229,206); textSize(38);
+    text('이전 대화',640,75);
+    textSize(24); fill(195,174,143); text(entry.title,90,125,1100,55);
+    pictureFit(entry.image,60,195,450,300);
+    fill(48,40,32); rect(540,195,680,310,10);
+    fill(242,229,206); textAlign(LEFT,TOP); textSize(21); textLeading(30);
+    text(entry.text,565,220,630,260);
+    textAlign(CENTER,CENTER); fill(195,174,143); textSize(18);
+    text('과거 대화를 살펴보세요. 선택과 진행 위치는 그대로 유지됩니다.',640,550);
+    text((readingPage+1)+' / '+readingHistory.length,640,585);
+    button('이전 문단',100,620,220,60,readingPage>0);
+    button('현재 대화로 돌아가기',450,620,380,60);
+    button('다음 문단',960,620,220,60,readingPage<readingHistory.length-1);
+}
+
+function readingHistoryMouse() {
+    if (hit(450,620,380,60)) screen=4;
+    else if (hit(100,620,220,60) && readingPage>0) readingPage--;
+    else if (hit(960,620,220,60) && readingPage<readingHistory.length-1) readingPage++;
 }
 
 function openChoiceHistory(returnScreen) {
@@ -340,13 +465,12 @@ function openChoiceHistory(returnScreen) {
 // 한 페이지에 하나의 선택을 보여 주어 긴 문구도 읽을 수 있게 한다.
 function choiceHistoryScreen() {
     let records = activeGame().getChoices();
-    let majorCount = records.filter(function(record) { return record.major; }).length;
     textAlign(CENTER,CENTER);
     fill(242,229,206); textSize(40);
     text('선택 기록',640,75);
     button('이전',50,40,130,50);
     fill(195,174,143); textSize(20);
-    text('전체 '+records.length+'개  ·  중대한 선택 '+majorCount+'개',640,130);
+    text('전체 '+records.length+'개',640,130);
     if (records.length === 0) {
         fill(242,229,206); textSize(26);
         text('아직 내린 선택이 없습니다.',640,350);
@@ -356,7 +480,7 @@ function choiceHistoryScreen() {
     fill(48,40,32); rect(100,175,1080,390,10);
     textAlign(LEFT,TOP);
     fill(195,174,143); textSize(22);
-    text(record.major ? '◆ 중대한 선택' : '일반 선택',135,200);
+    text('선택 내용',135,200);
     fill(242,229,206); textSize(28); textLeading(35);
     text((historyPage+1)+'. '+record.title,135,245,1010,75);
     fill(195,174,143); textSize(20); textLeading(26);
@@ -382,10 +506,12 @@ function historyMousePressed() {
 
 // ESC로 일시정지하거나 이전 화면으로 복귀한다.
 function keyPressed() {
-    if (keyCode !== ESCAPE || loadingPictures > 0) return;
-    if (screen === 4 && !activeGame().isFinished()) screen = 5;
+    if (keyCode !== ESCAPE || picturesLoading()) return;
+    if (screen === 4 && activeGame().isReplaying()) activeGame().resumeDialogue();
+    else if (screen === 4 && !activeGame().isFinished()) screen = 5;
     else if (screen === 5) screen = 4;
     else if (screen === 6) screen = historyReturn;
+    else if (screen === 10) screen = 4;
 }
 
 // ========================================
@@ -494,7 +620,7 @@ function endingHeader(title) {
 function endingRequestScreen() {
     endingHeader('새로운 결말');
     textAlign(CENTER,CENTER); fill(195,174,143); textSize(24);
-    text(endingRequest.payload.character+' · 선택 '+endingRequest.payload.choices.length+'개',640,150);
+    text(endingRequest.payload.character+' / 선택 '+endingRequest.payload.choices.length+'개',640,150);
     fill(242,229,206); textSize(30);
     if (endingStatus === 'loading') {
         let dots = '.'.repeat(1 + floor(frameCount/20)%3);
@@ -520,7 +646,7 @@ function endingRequestMouse() {
     }
     if (hit(450,385,380,65)) requestAIEnding();
     else if (hit(450,465,380,65)) {
-        showNewEnding(endingRequest.payload.fixedEnding.text.join('\n\n'),'대본 결말 · AI 미생성');
+        showNewEnding(endingRequest.payload.fixedEnding.text.join('\n\n'),'대본 결말 / AI 미생성');
     } else if (hit(450,545,380,65)) saveJSON(endingRequest,'ending_request.json');
 }
 

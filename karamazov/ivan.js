@@ -35,6 +35,8 @@ function createIvanGame() {
     let nextScene = '';
     let endingPayload = null;
     let lastOption = null;
+    let replayPages=[];
+    let replayIndex=-1;
 
     // 현재 상태와 조건 비교. 배열 조건도 지원한다.
     function matches(when = {}) {
@@ -119,7 +121,7 @@ function createIvanGame() {
         story=characterData;
         gameState=Object.assign({},story.initial_state);
         choices=[]; events=[]; endingPayload=null; currentScene=null; lastOption=null;
-        gamePicture=''; nextScene='';
+        gamePicture=''; nextScene=''; replayPages=[]; replayIndex=-1;
         readScene('opening','PROLOGUE',readParts(story.opening),story.opening_image);
     }
 
@@ -165,7 +167,7 @@ function createIvanGame() {
         let path=variant(option,'image',gamePicture);
         choices.push({scene:currentScene.id,title:currentScene.chapter,
             question:variant(currentScene,'question'),choice:letter,label:label,
-            major:!!currentScene.major,original:originalLetter===null?null:originalLetter===letter,
+            original:originalLetter===null?null:originalLetter===letter,
             originalLabel:originalLetter===null?null:variant(currentScene.options[originalLetter],'label'),
             result:lines.slice()});
         lastOption=option;
@@ -220,6 +222,10 @@ function createIvanGame() {
 
     // 13. 네 인물의 공통 게임 화면
     function gameScreen() {
+        if (isReplaying()) {
+            dialogueReplayScreen(replayPages[replayIndex],replayIndex,replayPages.length,phase==='finished');
+            return;
+        }
         if (phase==='finished') {
             textAlign(CENTER,CENTER); fill(242,229,206); textSize(38);
             text(story.character+'의 이야기가 끝났습니다.',640,200);
@@ -228,11 +234,14 @@ function createIvanGame() {
             button('새로운 결말 만들기',470,390,340,60);
             button('선택 기록 저장',470,465,340,55);
             button('선택 기록 보기',1030,20,200,50);
+            button('대화 목록',195,20,150,50,getReadingHistory().length>0);
+            previousDialogueButton(hasPreviousDialogue());
             button('인물 다시 선택',470,535,340,55);
             return;
         }
-        textAlign(CENTER,CENTER); fill(195,174,143); textSize(24);
-        text(gameTitle,200,12,820,60);
+        textAlign(CENTER,CENTER); fill(195,174,143); textSize(21);
+        textLeading(26); text(gameTitle,360,12,650,60);
+        button('대화 목록',195,20,150,50,getReadingHistory().length>0);
         button('선택 기록 '+choices.length+'개',1030,20,200,50);
         button('일시정지',50,20,130,50);
         gameAlpha=min(255,gameAlpha+5);
@@ -240,14 +249,19 @@ function createIvanGame() {
         if (phase==='choice') {
             fill(0,190); rect(0,75,1280,645);
             textAlign(CENTER,CENTER); fill(195,174,143); textSize(24);
-            text(currentScene.major?'◆ 중대한 선택':'선택',640,210);
+            text('선택',640,210);
             fill(242,229,206); textSize(29); textLeading(36);
             text(variant(currentScene,'question'),150,245,980,95);
             button('A. '+variant(currentScene.options.A,'label'),180,365,920,72);
             button('B. '+variant(currentScene.options.B,'label'),180,465,920,72);
+            let hovered = hit(180,365,920,72) ? currentScene.options.A :
+                hit(180,465,920,72) ? currentScene.options.B : null;
+            if (hovered) choiceHint(variant(hovered,'hint'));
+            previousDialogueButton(hasPreviousDialogue(),true);
             return;
         }
         fill(48,40,32); rect(60,485,1160,190,10);
+        hoverOutline(60,485,1160,190);
         let line=paragraphs[page]||'';
         if (frameCount%typingSpeed===0 && gameTypingIndex<line.length) gameTypingIndex++;
         fill(242,229,206); textAlign(LEFT,TOP); textSize(22); textLeading(30);
@@ -255,9 +269,18 @@ function createIvanGame() {
         fill(195,174,143); textAlign(RIGHT,CENTER); textSize(16);
         text((page+1)+' / '+paragraphs.length,1195,660);
         if (gameTypingIndex===line.length) text('클릭하여 계속 ▼',1100,660);
+        previousDialogueButton(hasPreviousDialogue());
     }
 
     function gameMousePressed() {
+        if (isReplaying()) {
+            if (hit(1030,422,170,45)) resumeDialogue();
+            else if (hit(60,485,1160,190)) {
+                if (replayIndex<replayPages.length-1) replayIndex++;
+                else resumeDialogue();
+            }
+            return;
+        }
         if (phase==='finished') {
             if (hit(470,390,340,60)) beginEnding();
             else if (hit(470,465,340,55)) saveJSON(endingPayload,story.character+'_choices.json');
@@ -279,10 +302,40 @@ function createIvanGame() {
     function getChoices() {
         return choices.map(function(choice) { return Object.assign({}, choice); });
     }
+    function previousPages() {
+        let records=getReadingHistory();
+        if (phase!=='choice' && phase!=='finished' && gameTypingIndex===(paragraphs[page]||'').length) records.pop();
+        return records;
+    }
+    function hasPreviousDialogue() {
+        return isReplaying() ? replayIndex>0 : previousPages().length>0;
+    }
+    function previousDialogue() {
+        if (isReplaying()) { if (replayIndex>0) replayIndex--; return; }
+        replayPages=previousPages();
+        replayIndex=replayPages.length-1;
+    }
+    function resumeDialogue() { replayIndex=-1; replayPages=[]; }
+    function isReplaying() { return replayIndex>=0; }
+    function getReadingHistory() {
+        let history=[];
+        for (let i=0; i<events.length; i++) {
+            let event=events[i];
+            let lines=paginate(event.paragraphs);
+            let count=lines.length;
+            if (i===events.length-1 && phase!=='choice' && phase!=='finished') {
+                count=page+(gameTypingIndex===(paragraphs[page]||'').length ? 1 : 0);
+            }
+            for (let text of lines.slice(0,count)) {
+                history.push({title:event.title,text:text,image:event.image});
+            }
+        }
+        return history;
+    }
     function getEndingPayload() { return endingPayload ? JSON.parse(JSON.stringify(endingPayload)) : null; }
     function isFinished() { return phase === 'finished'; }
 
-    return {loadData, loadPictures, portrait, startStory, gameScreen, gameMousePressed, getChoices, isFinished, getEndingPayload};
+    return {loadData, loadPictures, portrait, startStory, gameScreen, gameMousePressed, getChoices, getReadingHistory, previousDialogue, resumeDialogue, isReplaying, isFinished, getEndingPayload};
 }
 
 function loadIvanData() { ivanGame.loadData(); }

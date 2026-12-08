@@ -1,0 +1,12 @@
+Click sound
+
+Original file: Audio/impactWood_light_000.ogg
+Collection: Impact Sounds
+Creator: Kenney
+License: Creative Commons CC0 1.0 Universal
+License URL: https://creativecommons.org/publicdomain/zero/1.0/
+Original collection: https://kenney.nl/assets/impact-sounds
+Download mirror: https://cc0-sounds.exi.software/collection/kenney_impactsounds/
+
+The original Ogg file is included without editing and renamed click.ogg.
+The game plays it at reduced volume.
