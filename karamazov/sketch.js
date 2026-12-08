@@ -82,6 +82,8 @@ function loadStoryPictures(paths) {
 }
 function setup() {
     createCanvas(1280, 720);
+    textFont('RIDIBatang');
+    textStyle(BOLD);
     clickSound = loadSound('assets/audio/click.ogg', function() {
         clickSound.setVolume(0.22);
         clickSound.playMode('restart');
@@ -99,6 +101,8 @@ function characterPortrait(index) {
     if (index === 3) return grushenkaGame.portrait();
 }
 function draw() {
+    textFont('RIDIBatang');
+    textStyle(BOLD);
     clickTargets.length = 0;
     background(25,21,18);
     noStroke();
