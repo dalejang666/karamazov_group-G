@@ -13,6 +13,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { replayEndingRequest } from './ending-replay.mjs';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 
@@ -46,12 +47,17 @@ const MODELS = [
     process.env.GEMINI_FALLBACK_MODEL || 'gemini-3.5-flash-lite',
 ].filter((model, i, list) => model && list.indexOf(model) === i);
 const TIMEOUT_MS = Number(process.env.GEMINI_TIMEOUT_MS) || 60000;   // 모델 하나당 기다리는 최대 시간
-const MAX_OUTPUT_TOKENS = Number(process.env.GEMINI_MAX_OUTPUT_TOKENS) || 8192;
+const MAX_OUTPUT_TOKENS = Number(process.env.GEMINI_MAX_OUTPUT_TOKENS) || 4096;
 const STATIC_DIR = path.resolve(ROOT, process.env.STATIC_DIR || 'karamazov');
 
-const CHARACTERS = ['드미트리', '이반', '알료샤', '그루셴카'];
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
-const MAX_PROMPT_CHARS = 300000;
+const ALLOWED_ORIGINS = new Set((process.env.ALLOWED_ORIGINS || 'https://dalejang666.github.io').split(',').map(value => value.trim()).filter(Boolean));
+const MAX_CONCURRENT = Number(process.env.MAX_CONCURRENT_ENDINGS) || 2;
+const MAX_HOURLY_REQUESTS = Number(process.env.MAX_HOURLY_REQUESTS) || 40;
+const pendingEndings = new Map();
+const endingCache = new Map();
+let hourlyRequests = 0;
+let hourStarted = Date.now();
 
 // ========================================
 // 2. Gemini 호출
@@ -209,7 +215,7 @@ function readBody(req) {
 // VS Code Live Server 등 다른 주소(localhost/127.0.0.1)에서 연 화면도 API를 부를 수 있게 허용한다.
 function corsHeaders(req) {
     const origin = req.headers.origin || '';
-    if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
+    if (ALLOWED_ORIGINS.has(origin) || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
         return {
             'Access-Control-Allow-Origin': origin,
             'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
@@ -222,17 +228,21 @@ function corsHeaders(req) {
 
 async function handleEnding(req, res) {
     const cors = corsHeaders(req);
+    const origin = req.headers.origin;
+    const ownOrigin = origin === 'https://' + req.headers.host || origin === 'http://' + req.headers.host;
+    if (origin && !cors['Access-Control-Allow-Origin'] && !ownOrigin) {
+        return sendJSON(res, 403, { ok: false, code: 'forbidden_origin', error: '허용되지 않은 게임 주소입니다.' });
+    }
     let body;
     try {
         body = JSON.parse(await readBody(req));
     } catch {
         return sendJSON(res, 400, { ok: false, code: 'bad_input', error: '요청 형식이 올바르지 않습니다.' }, cors);
     }
-    const prompt = body && body.prompt;
-    const payload = body && body.payload;
-    const validInput = typeof prompt === 'string' && prompt.trim() && prompt.length <= MAX_PROMPT_CHARS &&
-        payload && CHARACTERS.includes(payload.character) && Array.isArray(payload.choices);
-    if (!validInput) {
+    let request;
+    try {
+        request = replayEndingRequest(body && body.payload);
+    } catch {
         return sendJSON(res, 400, { ok: false, code: 'bad_input', error: '선택 기록이 올바르지 않습니다.' }, cors);
     }
     if (!API_KEY) {
@@ -241,10 +251,28 @@ async function handleEnding(req, res) {
         return sendJSON(res, info.status, { ok: false, code: info.code, error: info.message }, cors);
     }
 
+    const { payload, prompt } = request;
+    const cacheKey = JSON.stringify([payload.character, payload.choices.map(choice => [choice.scene, choice.choice])]);
+    const cached = endingCache.get(cacheKey);
+    if (cached && cached.expires > Date.now()) return sendJSON(res, 200, { ok: true, ending: cached.text, model: cached.model }, cors);
+    if (Date.now() - hourStarted >= 3600000) { hourlyRequests = 0; hourStarted = Date.now(); }
+    if (!pendingEndings.has(cacheKey) && (pendingEndings.size >= MAX_CONCURRENT || hourlyRequests >= MAX_HOURLY_REQUESTS)) {
+        return sendJSON(res, 429, { ok: false, code: 'server_limit', error: '다른 결말을 생성 중이거나 서버 사용량이 많습니다. 잠시 뒤 다시 시도하세요.' }, cors);
+    }
     const started = Date.now();
-    console.log('결말 요청: ' + payload.character + ' · 선택 ' + payload.choices.length + '개');
+    console.log('결말 요청: ' + payload.character + ', 선택 ' + payload.choices.length + '개');
     try {
-        const { text, model } = await generateEnding(prompt);
+        let task = pendingEndings.get(cacheKey);
+        if (!task) {
+            hourlyRequests++;
+            task = generateEnding(prompt);
+            pendingEndings.set(cacheKey, task);
+            task.then(result => {
+                if (endingCache.size >= 100) endingCache.delete(endingCache.keys().next().value);
+                endingCache.set(cacheKey, { ...result, expires: Date.now() + 30 * 60 * 1000 });
+            }, () => {}).finally(() => pendingEndings.delete(cacheKey));
+        }
+        const { text, model } = await task;
         console.log('  → 완료 (' + model + ', ' + ((Date.now() - started) / 1000).toFixed(1) + '초, ' + text.length + '자)');
         sendJSON(res, 200, { ok: true, ending: text, model }, cors);
     } catch (error) {
@@ -311,7 +339,7 @@ server.on('error', (error) => {
     process.exit(1);
 });
 
-server.listen(PORT, () => {
+server.listen(PORT, '0.0.0.0', () => {
     console.log('카라마조프 결말 서버 실행 중 → http://localhost:' + PORT);
     console.log('API 키: ' + (API_KEY ? '설정됨' : '없음 (.env 파일에 GEMINI_API_KEY를 넣으세요)'));
     console.log('모델: ' + MODELS.join(' → 예비 '));

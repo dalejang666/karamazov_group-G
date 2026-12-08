@@ -10,7 +10,9 @@
 (function () {
     const SERVER_PORT = '3000';
     // node server.mjs로 연 화면이면 같은 서버로, Live Server 등 다른 방법으로 열었으면 localhost:3000으로 보낸다.
-    const openedFromServer = location.protocol.startsWith('http') && location.port === SERVER_PORT;
+    const localPage = !location.hostname || ['localhost', '127.0.0.1'].includes(location.hostname);
+    const hostedGame = !localPage && location.hostname !== 'dalejang666.github.io';
+    const openedFromServer = location.protocol.startsWith('http') && (hostedGame || location.port === SERVER_PORT);
     const ENDPOINT = window.ENDING_API_URL ||
         (openedFromServer ? '/api/ending' : 'http://localhost:' + SERVER_PORT + '/api/ending');
     const CLIENT_TIMEOUT_MS = 150000;   // 서버가 예비 모델까지 시도할 시간을 준다

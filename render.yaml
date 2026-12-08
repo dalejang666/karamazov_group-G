@@ -1,0 +1,27 @@
+services:
+  - type: web
+    name: karamazov-group-g
+    runtime: node
+    plan: free
+    region: singapore
+    branch: main
+    buildCommand: node --check server.mjs && node --check ending-replay.mjs
+    startCommand: node server.mjs
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+      - key: GEMINI_FALLBACK_MODEL
+        value: gemini-3.8-flash
+      - key: GEMINI_MAX_OUTPUT_TOKENS
+        value: "4096"
+      - key: ALLOWED_ORIGINS
+        value: https://dalejang666.github.io
+      - key: MAX_CONCURRENT_ENDINGS
+        value: "2"
+      - key: MAX_HOURLY_REQUESTS
+        value: "40"
