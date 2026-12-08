@@ -145,10 +145,10 @@ function button(label,x,y,w,h,enabled=true,fontSize=20) {
     text(label,x+12,y+4,w-24,h-8);
     pop();
 }
-let previousDialogueY=435;
+let previousDialogueY=443;
 function previousDialogueButton(enabled,choosing=false) {
-    previousDialogueY=choosing ? 110 : 435;
-    button('이전 대화로 돌아가기',60,previousDialogueY,230,36,enabled,16);
+    previousDialogueY=choosing ? 110 : 443;
+    button('이전 대화로 돌아가기',60,previousDialogueY,190,28,enabled,14);
 }
 function hit(x,y,w,h) {
     return mouseX>=x && mouseX<=x+w && mouseY>=y && mouseY<=y+h;
@@ -337,7 +337,7 @@ function mousePressed() {
             screen=4;
         } else { detailTypingIndex=info.intro.length; photoAlpha=255; }
     } else if (screen===4) {
-        if (hit(60,previousDialogueY,230,36)) {
+        if (hit(60,previousDialogueY,190,28)) {
             activeGame().previousDialogue();
         } else if (hit(195,20,150,50)) {
             openReadingHistory();
