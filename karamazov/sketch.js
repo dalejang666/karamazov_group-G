@@ -47,7 +47,10 @@ function collectPictures(value, paths) {
     }
 }
 // JSON은 preload에서 먼저 읽고, 장면 사진은 setup에서 불러온다.
+let startCover;
 function preload() {
+    startCover = loadImage('assets/start_screen.webp');
+    loadUIAssets();
     loadDmitriData();
     loadIvanData();
     loadAlyoshaData();
@@ -82,7 +85,7 @@ function loadStoryPictures(paths) {
 }
 function setup() {
     createCanvas(1280, 720);
-    textFont('RIDIBatang');
+    textFont('Nanum Myeongjo');
     textStyle(BOLD);
     clickSound = loadSound('assets/audio/click.ogg', function() {
         clickSound.setVolume(0.22);
@@ -100,18 +103,21 @@ function characterPortrait(index) {
     if (index === 2) return alyoshaGame.portrait();
     if (index === 3) return grushenkaGame.portrait();
 }
+// 모든 화면은 시안(1920×1080) 좌표로 그리고 캔버스(1280×720)에 맞게 줄인다.
 function draw() {
-    textFont('RIDIBatang');
+    textFont('Nanum Myeongjo');
     textStyle(BOLD);
     clickTargets.length = 0;
     background(25,21,18);
     noStroke();
     cursor(ARROW);
+    push();
+    scale(UI_SCALE);
     if (picturesLoading()) {
-        fill(242,229,206); textAlign(CENTER,CENTER); textSize(25);
-        text('장면 사진 불러오는 중… ' + pictureProgress + '%',640,360);
+        uiText('장면 사진 불러오는 중… ' + pictureProgress + '%', 960, 540, 36, UI_WHITE, CENTER, CENTER);
         if (pictureProgress===100) loadingCompleteFrames++;
         pictureProgress=floor((totalPictures-loadingPictures)/totalPictures*100);
+        pop();
         return;
     }
     if (screen === 0) mainScreen();
@@ -125,117 +131,72 @@ function draw() {
     else if (screen === 8) newEndingScreen();
     else if (screen === 9) comparisonScreen();
     else if (screen === 10) readingHistoryScreen();
-}
-
-// 3. 공통 화면 도구
-function button(label,x,y,w,h,enabled=true,fontSize=20) {
-    if (enabled) clickTargets.push([x,y,w,h]);
-    push();
-    let hovered = enabled && hit(x,y,w,h);
-    if (hovered) {
-        stroke(255,239,207); strokeWeight(3);
-        fill(202,173,122); cursor(HAND);
-    } else {
-        noStroke();
-        if (enabled) fill(185,154,101); else fill(80,75,70);
-    }
-    rect(x,y,w,h,8);
-    noStroke();
-    if (enabled) fill(25,21,18); else fill(205,197,183);
-    textAlign(CENTER,CENTER);
-    textSize(fontSize);
-    textLeading(fontSize+4);
-    // 긴 선택지도 버튼 안에서 줄바꿈
-    text(label,x+12,y+4,w-24,h-8);
     pop();
 }
-let previousDialogueY=443;
-function previousDialogueButton(enabled,choosing=false) {
-    previousDialogueY=choosing ? 110 : 443;
-    button('이전 대화로 돌아가기',60,previousDialogueY,190,28,enabled,14);
-}
+
+// 3. 공통 화면 도구 (좌표는 모두 시안 기준)
 function hit(x,y,w,h) {
-    return mouseX>=x && mouseX<=x+w && mouseY>=y && mouseY<=y+h;
+    return uiOver(x,y,w,h);
 }
-function hoverOutline(x,y,w,h,radius=10) {
-    clickTargets.push([x,y,w,h]);
+function hoverOutline(x,y,w,h) {
+    clickTargets.push({x:x,y:y,w:w,h:h});
     if (!hit(x,y,w,h)) return;
-    push(); noFill(); stroke(255,239,207); strokeWeight(3);
-    rect(x,y,w,h,radius); cursor(HAND); pop();
+    push(); noFill(); stroke(255,239,207); strokeWeight(4);
+    rect(x,y,w,h,14); cursor(HAND); pop();
 }
 function playClick() {
     if (!clickSound || !clickSound.isLoaded()) return;
     userStartAudio();
     clickSound.play();
 }
-function choiceHint(message) {
-    if (!message) return;
-    push(); noStroke(); fill(48,40,32); rect(180,570,920,95,8);
-    fill(242,229,206); textAlign(LEFT,TOP); textSize(19); textLeading(28);
-    text(message,202,588,876,60); pop();
-}
-function pictureFit(path,x,y,w,h,opacity=255) {
-    let img = pictures[path];
-    if (!img || !img.width || !img.height) {
-        fill(65,52,40); rect(x,y,w,h);
-        fill(195,174,143); textSize(16); textAlign(CENTER,CENTER);
-        text('사진 파일 확인 필요',x+w/2,y+h/2);
-        return;
-    }
-    let ratio = min(w/img.width,h/img.height);
-    let iw = img.width*ratio;
-    let ih = img.height*ratio;
-    tint(255,opacity);
-    image(img,x+(w-iw)/2,y+(h-ih)/2,iw,ih);
-    noTint();
+// 4. 메인 화면: 책상 위 표지 그림. 책을 누르면 시작한다.
+const START_BOOK = [604,28,690,999];
+function mainScreen() {
+    image(startCover,0,0,1920,1080);
+    hoverOutline(...START_BOOK);
+    uiText('책을 눌러 시작하기',950,1055,26,[242,229,206],CENTER,CENTER);
 }
 
-// 4. 메인 화면 (요청한 제목 및 크기 유지)
-function mainScreen() {
-    textAlign(CENTER,CENTER);
-    fill(195,174,143); textSize(38);
-    text('도스토옙스키 《카라마조프가의 형제들》',640,220);
-    fill(242,229,206); textSize(55);
-    text('당신이라면',640,300);
-    text('같은 결말에 도착했을까?',640,370);
-    fill(190,175,150); textSize(20);
-    text('등장인물이 되어 선택하고, 원작과 다른 이야기를 만들어 보세요.',640,450);
-    button('시작하기',490,520,300,70);
-}
+// 공통 북마크 위치 (책 가장자리에 붙는다)
+const TAB_PREV = {label:'이전', side:'L', y:102};
+const TAB_NEXT = {label:'다음', side:'R', y:893};
 
 // 5. 줄거리 및 인물 관계도
 function storyScreen() {
-    textAlign(CENTER,CENTER); fill(242,229,206); textSize(45);
-    text('이야기의 시작',640,80);
-    stroke(140,120,90); strokeWeight(1); line(60,120,1220,120); noStroke();
-    textAlign(LEFT,TOP); fill(195,174,143); textSize(30);
-    text('카라마조프가의 형제들',70,160);
+    uiBook();
+    let L = BOOK.L, R = BOOK.R;
+    uiPageTitle('이야기의 시작', L);
+    uiText('카라마조프가의 형제들', L.x+30, L.y+138, 30, UI_INK);
     if (frameCount % typingSpeed === 0 && typingIndex < storyText.length) typingIndex++;
-    fill(242,229,206); textSize(21); textLeading(28);
-    text(storyText.substring(0,typingIndex),70,220,530,370);
+    // 전체 글이 한 면에 들어가도록 크기를 맞춘다.
+    let size = 26;
+    while (size > 18 && uiTextHeight(storyText, L.w-60, size) > L.h-260) size--;
+    uiText(storyText.substring(0,typingIndex), L.x+30, L.y+195, size, UI_INK);
     if (typingIndex < storyText.length) {
-        fill(150,135,115); textSize(16);
-        text('화면을 클릭하면 전체 내용을 볼 수 있습니다.',70,600);
+        uiText('화면을 클릭하면 전체 내용을 볼 수 있습니다.', L.x+L.w/2, L.y+L.h-30, 20, UI_INK, CENTER, CENTER, 150);
     }
-    drawRelationship();
-    button('이전',50,40,130,50);
-    button('다음',950,610,260,65);
+    uiPageTitle('인물 관계도', R);
+    drawRelationship(R);
+    uiTab(TAB_PREV);
+    uiTab(TAB_NEXT);
 }
 function relationBox(name,x,y) {
     noStroke(); fill(65,52,40); rect(x,y,160,70,8);
     fill(242,229,206); textSize(23); textAlign(CENTER,CENTER);
     text(name,x+80,y+35);
 }
-function drawRelationship() {
+// 기존 관계도를 오른쪽 면 크기에 맞춰 줄여 그린다.
+function drawRelationship(page) {
     push();
-    noStroke(); fill(195,174,143); textSize(28); textAlign(CENTER,CENTER);
-    text('인물 관계도',930,175);
-    stroke(150,130,100); strokeWeight(2);
+    translate(page.x+10, page.y+180);
+    scale((page.w-20)/640);
+    translate(-610,-200);
+    stroke(120,98,70); strokeWeight(2);
     line(930,290,930,310); line(730,310,1130,310);
     line(730,310,730,350); line(930,310,930,350); line(1130,310,1130,350);
-    stroke(193,136,104);
+    stroke(150,80,50);
     line(850,255,630,255); line(630,255,630,385); line(630,385,650,385);
-    stroke(200,168,113);
+    stroke(140,105,50);
     line(690,420,690,555); line(690,555,850,555);
     line(850,555,838,548); line(850,555,838,562);
     line(1010,255,1230,255); line(1230,255,1230,555); line(1230,555,1010,555);
@@ -243,34 +204,37 @@ function drawRelationship() {
     relationBox('표도르',850,220); relationBox('드미트리',650,350);
     relationBox('이반',850,350); relationBox('알료샤',1050,350);
     relationBox('그루셴카',850,520);
-    fill(195,174,143); textSize(16);
+    noStroke(); fill(UI_INK[0],UI_INK[1],UI_INK[2]); textSize(16); textAlign(CENTER,CENTER);
     text('아버지',930,205); text('장남',730,440); text('차남',930,440);
     text('막내',1130,440);
     text('연적',730,235); text('구애',790,535); text('구애',1190,535);
     pop();
 }
 
-// 6. 인물 선택 화면
+// 6. 인물 선택 화면: 왼쪽 면에 두 명, 오른쪽 면에 두 명
+function characterCards() {
+    let L = BOOK.L, R = BOOK.R;
+    return [L.x+L.w/4, L.x+L.w*3/4, R.x+R.w/4, R.x+R.w*3/4].map(function(cx) {
+        return {x:cx-125, y:L.y+170, w:250, h:470};
+    });
+}
 function characterScreen() {
-    textAlign(CENTER,CENTER); fill(242,229,206); textSize(40);
-    text('누구의 이야기를 따라갈까?',640,80);
-    for (let i=0; i<4; i++) {
-        let x = 60+i*300;
+    uiBook();
+    uiPageTitle('누구의 이야기를 따라갈까?', BOOK.L, BOOK.L.y+40, 36);
+    characterCards().forEach(function(c, i) {
         let info = characterInfo[i];
-        noStroke(); fill(48,40,32); rect(x,150,260,420,10);
-        pictureFit(characterPortrait(i),x+20,170,220,260);
-        textAlign(CENTER,CENTER);
-        fill(195,174,143); textSize(18); text(info.role,x+130,455);
-        fill(242,229,206); textSize(32); text(info.name,x+130,495);
-        fill(195,174,143); textSize(20); text(info.theme,x+130,540);
-        if (selectedCharacter === i+1) {
-            noFill(); stroke(220,185,115); strokeWeight(5);
-            rect(x,150,260,420,10); noStroke();
-        }
-        hoverOutline(x,150,260,420);
-    }
-    button('이전',50,40,130,50);
-    button('다음',950,610,260,65,selectedCharacter!==0);
+        uiCover(characterPortrait(i), c.x+12, c.y+12, c.w-24, 300, 255, 0.2);
+        uiText(info.role, c.x+c.w/2, c.y+345, 22, UI_INK, CENTER, CENTER);
+        uiText(info.name, c.x+c.w/2, c.y+392, 32, UI_INK, CENTER, CENTER);
+        uiText(info.theme, c.x+c.w/2, c.y+440, 22, UI_INK, CENTER, CENTER);
+        let over = hit(c.x,c.y,c.w,c.h);
+        // 카드 장식: 평소엔 흐리게, 마우스를 올리면 진하게, 고른 인물은 가장 진하게
+        uiCardCorners(c.x, c.y, c.w, c.h, 0.3, selectedCharacter===i+1 ? 255 : over ? 200 : 90);
+        clickTargets.push(c);
+        if (over) cursor(HAND);
+    });
+    uiTab(TAB_PREV);
+    uiTab(TAB_NEXT, selectedCharacter!==0);
 }
 
 // 7. 인물 상세 소개 화면
@@ -280,24 +244,27 @@ function setCharacterDetail() {
 }
 function characterDetailScreen() {
     let info = characterInfo[selectedCharacter-1];
+    let L = BOOK.L, R = BOOK.R;
+    uiBook();
     photoAlpha = min(255,photoAlpha+5);
-    pictureFit(characterPortrait(selectedCharacter-1),80,130,380,520,photoAlpha);
-    textAlign(LEFT,TOP); fill(195,174,143); textSize(20);
-    text(info.role+' / '+info.theme,530,100);
-    fill(242,229,206); textSize(45); text(info.fullName,530,140);
-    stroke(140,120,90); strokeWeight(1); line(530,210,1210,210); noStroke();
+    uiPageTitle(info.fullName, L);
+    uiCover(characterPortrait(selectedCharacter-1), L.x, L.y+130, L.w, 364, photoAlpha, 0.2);
+    uiCorners(L.x, L.y+130, L.w, 364);
+    uiText(info.role+' / '+info.theme, L.x+L.w/2, L.y+530, 26, UI_INK, CENTER, TOP);
     if (frameCount % typingSpeed === 0 && detailTypingIndex < info.intro.length) detailTypingIndex++;
-    fill(242,229,206); textSize(22); textLeading(30);
-    text(info.intro.substring(0,detailTypingIndex),530,235);
+    let w = R.w-40, x = R.x+20;
+    uiText('캐릭터 설명', x, R.y+40, 32, UI_INK);
+    uiTextBox(info.intro.substring(0,detailTypingIndex), x, R.y+95, w, 600, 23, UI_INK);
     if (detailTypingIndex === info.intro.length) {
-        fill(195,174,143); textSize(25); text('주요 관계',530,425);
-        fill(242,229,206); textSize(19); textLeading(24); text(info.relation,530,462);
-        let startY=max(570,462+info.relation.split('\n').length*24+10);
-        fill(195,174,143); textSize(25); text('이야기의 시작',530,startY);
-        fill(242,229,206); textSize(18); textLeading(24); text(info.start,530,startY+35,390,65);
+        let y = R.y+95+uiTextHeight(info.intro, w, 23)+30;
+        uiText('주요 관계', x, y, 32, UI_INK);
+        uiTextBox(info.relation, x, y+55, w, 400, 21, UI_INK);
+        y += 55+uiTextHeight(info.relation, w, 21)+25;
+        uiText('이야기의 시작', x, y, 32, UI_INK);
+        uiTextBox(info.start, x, y+55, w, 140, 21, UI_INK);
     }
-    button('이전',50,40,130,50);
-    button('이야기 시작',950,630,260,65,detailTypingIndex===info.intro.length);
+    uiTab(TAB_PREV);
+    uiTab(TAB_NEXT, detailTypingIndex===info.intro.length);
 }
 
 
@@ -315,25 +282,203 @@ function gameMousePressed() {
     else if (selectedCharacter === 4) grushenkaMousePressed();
 }
 
+// ========================================
+// 네 인물이 함께 쓰는 진행 화면 (시안: 진행화면 / 선택지 화면)
+// ========================================
+// 진행 화면: 장면 사진 위에 아래쪽으로 책이 펼쳐진다.
+const READ_BOOK = uiBookAt(960, 812);
+const STORY_W = 1000, STORY_SIZE = 32, STORY_LINES = 3;
+const READ_TABS = {
+    prev: {label:'이전대화', side:'L', y:850},
+    pause: {label:'일시정지', side:'L', y:960},
+    resume: {label:'이어하기', side:'L', y:960},
+    history: {label:'선택기록', side:'R', y:850}
+};
+function readAreaHit() { return hit(READ_BOOK.x, READ_BOOK.y, READ_BOOK.w, 1080-READ_BOOK.y); }
+// st = {title, picture, alpha, portrait, text, done, hasPrevious, replay, finished}
+function readingScreen(st) {
+    uiCover(st.picture, 0, 0, 1920, 1080, st.alpha);
+    uiBook(READ_BOOK);
+    let L = READ_BOOK.L;
+    uiCover(st.portrait, L.x+12, L.y+10, 194, 194, 255, 0.1);
+    uiText(st.text, L.x+230, L.y+8, STORY_SIZE, UI_INK);
+    if (st.done) uiShadowText('다음 페이지', READ_BOOK.R.x+READ_BOOK.R.w-30, 1054, 26, RIGHT, CENTER);
+    uiNamePlate(st.title, 960, 22, 500);
+    clickTargets.push({x:READ_BOOK.x, y:READ_BOOK.y, w:READ_BOOK.w, h:1080-READ_BOOK.y});
+    if (readAreaHit()) cursor(HAND);
+    uiTab(READ_TABS.prev, st.hasPrevious);
+    if (st.replay) uiTab(READ_TABS.resume);
+    else if (!st.finished) uiTab(READ_TABS.pause);
+    uiTab(READ_TABS.history);
+}
+
+// 선택지 화면: 흐린 장면 위에 책 전체. 왼쪽 면은 장면, 오른쪽 면은 질문과 선택지.
+const CHOICE_BOOK = BOOK;   // 선택 화면도 기본 책 위치·크기를 쓴다
+const CHOICE_TABS = {
+    prev: {label:'이전대화', side:'L', y:102},
+    pause: {label:'일시정지', side:'L', y:212},
+    history: {label:'선택기록', side:'R', y:102}
+};
+let choiceRects = {};
+// st = {title, picture, text, question, A, B, hintA, hintB, hasPrevious}
+// 진행 화면 → 선택 화면: 아래에 걸쳐 있던 책이 선택 화면 위치까지 올라온다.
+const CHOICE_RISE_MS = 800;
+let choiceRise = null;
+function choiceRiseProgress() {
+    return choiceRise ? constrain((millis() - choiceRise.start) / CHOICE_RISE_MS, 0, 1) : 1;
+}
+// 선택을 마치면 반대로 책이 진행 화면 위치까지 내려간 뒤 다음 장면으로 넘어간다.
+let choiceFall = null;
+function choiceRising() { return choiceRiseProgress() < 1 || choiceFall !== null; }
+function easeInOut(t) { return t < 0.5 ? 4*t*t*t : 1 - pow(-2*t + 2, 3) / 2; }   // 천천히 출발해 천천히 멈춘다
+// e = 0: 진행 화면 위치(아래, 선명한 장면), e = 1: 선택 화면 위치(위, 흐린 배경)
+function drawBookMove(picture, e) {
+    uiBlurBackground(picture);
+    uiCover(picture, 0, 0, 1920, 1080, 255 * (1 - e));
+    uiBook(uiBookAt(lerp(READ_BOOK.x + READ_BOOK.w/2, CHOICE_BOOK.x + CHOICE_BOOK.w/2, e), lerp(READ_BOOK.y, CHOICE_BOOK.y, e)));
+}
+function choiceScreen(st) {
+    if (choiceFall) {
+        let t = constrain((millis() - choiceFall.start) / CHOICE_RISE_MS, 0, 1);
+        drawBookMove(st.picture, 1 - easeInOut(t));
+        if (t >= 1) { let done = choiceFall.done; choiceFall = null; done(); }
+        return;
+    }
+    if (!choiceRise || choiceRise.question !== st.question) choiceRise = {question: st.question, start: millis()};
+    let t = choiceRiseProgress();
+    if (t < 1) {
+        drawBookMove(st.picture, easeInOut(t));
+        return;
+    }
+    uiBlurBackground(st.picture);
+    uiBook(CHOICE_BOOK);
+    let L = CHOICE_BOOK.L, R = CHOICE_BOOK.R;
+    uiNamePlate(st.title, L.x+L.w/2, L.y+4, 460);
+    uiCover(st.picture, L.x, L.y+125, L.w, 336);
+    uiCorners(L.x, L.y+125, L.w, 336);
+    // 장면 글은 들어가는 만큼 끝부분을 보여 준다.
+    let rows = uiWrap(st.text, L.w-20, 26);
+    let fit = floor((L.h-495)/39);
+    uiText(rows.slice(-fit).join('\n'), L.x+10, L.y+485, 26, UI_INK);
+    // 질문과 구분선
+    let qw = R.w-60;
+    uiTextBox(st.question, R.x+30, R.y+50, qw, 170, 36, UI_INK, CENTER);
+    let lineY = R.y+60+min(170, uiTextHeight(st.question, qw, 36))+20;
+    uiDivider(R.x+R.w/2, lineY, R.w-40);
+    // 선택지: 양옆 열쇠 자리를 비워 두고 글을 놓는다.
+    const KEY_H = 18, KEY_W = KEY_H*617/154;
+    // 첫 줄은 들여 쓰고, 마우스를 올리면 선택지 바로 밑에 설명이 나온다 (자리는 미리 비워 둔다).
+    const INDENT = '', HINT_SIZE = 22, HINT_ROWS = 3;
+    let tx = R.x+KEY_W+14, ow = R.w-2*(KEY_W+14), y = lineY+70;
+    choiceRects = {}; let textH = {}, hintY = {};
+    for (let key of ['A','B']) {
+        let h = uiTextHeight(INDENT+st[key], ow, 30);
+        let hint = key === 'A' ? st.hintA : st.hintB;
+        let hh = hint ? min(HINT_ROWS*HINT_SIZE*1.5, uiTextHeight(hint, ow, HINT_SIZE)) : 0;
+        textH[key] = h; hintY[key] = y+15+h+4;
+        choiceRects[key] = {x:R.x, y:y-15, w:R.w, h:h+hh+34};
+        y += h+hh+70;
+    }
+    // 고른 선택지를 다시 한 글자씩 써 내려간 뒤 다음으로 넘어간다.
+    if (choiceWriting && choiceWriting.question !== st.question) choiceWriting = null;
+    let w = choiceWriting;
+    let hovered = w ? w.key : choiceHit();
+    for (let key of ['A','B']) {
+        let r = choiceRects[key];
+        let alpha = !hovered || hovered === key ? 255 : 77;
+        let str = st[key];
+        if (w) {
+            if (key === w.key) str = str.substring(0, w.shown);
+            else alpha = max(0, 77 - w.shown*4);
+        }
+        uiTextBox(INDENT+str, tx, r.y+15, ow, textH[key], 30, UI_INK, LEFT, alpha);
+        if (!w) clickTargets.push(r);
+    }
+    if (hovered) {
+        let r = choiceRects[hovered], ky = r.y+15+15;
+        if (uiAssets.keyL) {
+            image(uiAssets.keyL, R.x+4, ky-KEY_H/2, KEY_W, KEY_H);
+            image(uiAssets.keyR, R.x+R.w-4-KEY_W, ky-KEY_H/2, KEY_W, KEY_H);
+        }
+    }
+    if (w) {
+        if (frameCount % 2 === 0 && w.shown < st[w.key].length) w.shown++;
+        if (w.shown >= st[w.key].length) {
+            if (!w.doneAt) w.doneAt = millis();
+            else if (millis() - w.doneAt > 600) { choiceWriting = null; choiceFall = {start: millis(), done: w.done}; }
+        }
+    } else if (hovered) {
+        cursor(HAND);
+        let hint = hovered === 'A' ? st.hintA : st.hintB;
+        if (hint) uiTextBox(hint, tx, hintY[hovered], ow, HINT_ROWS*HINT_SIZE*1.5, HINT_SIZE, UI_INK, LEFT, 150);
+    }
+    uiTab(CHOICE_TABS.prev, st.hasPrevious);
+    uiTab(CHOICE_TABS.pause);
+    uiTab(CHOICE_TABS.history);
+}
+// 선택지를 누르면 글씨가 써지는 효과가 끝난 뒤 done을 부른다.
+let choiceWriting = null;
+function startChoiceWriting(key, question, done) {
+    if (choiceWriting) return;
+    choiceWriting = {key: key, question: question, shown: 0, doneAt: 0, done: done};
+}
+function choiceHit() {
+    if (choiceWriting || choiceFall) return null;
+    for (let key of ['A','B']) {
+        let r = choiceRects[key];
+        if (r && hit(r.x,r.y,r.w,r.h)) return key;
+    }
+    return null;
+}
+
+// 이야기가 끝난 화면: 일시정지 화면과 같은 반쪽 책
+const FINISHED_MENU = ['새로운 결말 만들기','선택 기록 저장','대화 목록','인물 다시 선택'];
+const FINISHED_TABS = {
+    prev: {label:'이전대화', side:'L', y:102},
+    history: {label:'선택기록', side:'R', y:102, edge:BOOK.halfRight, inset:0}
+};
+function menuTop() { return BOOK.L.y+330; }
+// st = {character, title, count, picture, hasPrevious, hasHistory}
+function finishedScreen(st) {
+    uiBlurBackground(st.picture);
+    uiBook(BOOK, true);
+    let L = BOOK.L;
+    uiPageTitle(st.character+'의 이야기가 끝났습니다.', L, L.y+40, 34);
+    uiTextBox(st.title, L.x+20, L.y+132, L.w-40, 90, 26, UI_INK, CENTER);
+    uiText('기록된 선택: '+st.count+'개', L.x+L.w/2, L.y+230, 22, UI_INK, CENTER, TOP, 170);
+    uiDivider(L.x+L.w/2, menuTop()-45, L.w-80);
+    uiMenu(FINISHED_MENU, L.x+L.w/2, menuTop(), [true,true,st.hasHistory,true]);
+    uiTab(FINISHED_TABS.prev, st.hasPrevious);
+    uiTab(FINISHED_TABS.history);
+}
+function finishedMenuIndex() { return uiMenuIndex(FINISHED_MENU, BOOK.L.x+BOOK.L.w/2, menuTop()); }
+
+// 지난 대화 다시 보기: 진행 화면과 같은 배치
+function dialogueReplayScreen(entry,index,count,finished) {
+    readingScreen({title:entry.title, picture:entry.image, alpha:255, portrait:characterPortrait(selectedCharacter-1),
+        text:entry.text, done:true, hasPrevious:index>0, replay:true, finished:finished});
+}
+
 function mousePressed() {
     if (picturesLoading()) return;
-    if (clickTargets.some(function(area) { return hit(...area); })) playClick();
+    if (clickTargets.some(function(a) { return hit(a.x,a.y,a.w,a.h); })) playClick();
     if (screen===0) {
-        if (hit(490,520,300,70)) { screen=1; typingIndex=0; }
+        if (hit(...START_BOOK)) { screen=1; typingIndex=0; }
     } else if (screen===1) {
-        if (hit(50,40,130,50)) screen=0;
-        else if (hit(950,610,260,65)) { screen=2; selectedCharacter=0; }
+        if (uiTabHit(TAB_PREV)) screen=0;
+        else if (uiTabHit(TAB_NEXT)) { screen=2; selectedCharacter=0; }
         else typingIndex=storyText.length;
     } else if (screen===2) {
+        let cards = characterCards();
         for (let i=0;i<4;i++) {
-            if (hit(60+i*300,150,260,420)) { selectedCharacter=i+1; return; }
+            if (hit(cards[i].x,cards[i].y,cards[i].w,cards[i].h)) { selectedCharacter=i+1; return; }
         }
-        if (hit(50,40,130,50)) { screen=1; typingIndex=storyText.length; }
-        else if (hit(950,610,260,65) && selectedCharacter!==0) { setCharacterDetail(); screen=3; }
+        if (uiTabHit(TAB_PREV)) { screen=1; typingIndex=storyText.length; }
+        else if (uiTabHit(TAB_NEXT) && selectedCharacter!==0) { setCharacterDetail(); screen=3; }
     } else if (screen===3) {
         let info=characterInfo[selectedCharacter-1];
-        if (hit(50,40,130,50)) screen=2;
-        else if (hit(950,630,260,65) && detailTypingIndex===info.intro.length) {
+        if (uiTabHit(TAB_PREV)) screen=2;
+        else if (uiTabHit(TAB_NEXT) && detailTypingIndex===info.intro.length) {
             if (selectedCharacter===1) startDmitri();
             else if (selectedCharacter===2) startIvan();
             else if (selectedCharacter===3) startAlyosha();
@@ -341,13 +486,15 @@ function mousePressed() {
             screen=4;
         } else { detailTypingIndex=info.intro.length; photoAlpha=255; }
     } else if (screen===4) {
-        if (hit(60,previousDialogueY,190,28)) {
-            activeGame().previousDialogue();
-        } else if (hit(195,20,150,50)) {
-            openReadingHistory();
-        } else if (hit(1030,20,200,50)) {
+        let game = activeGame();
+        let tabs = game.isFinished() && !game.isReplaying() ? FINISHED_TABS
+            : game.isChoosing() && !game.isReplaying() ? CHOICE_TABS : READ_TABS;
+        if (tabs === CHOICE_TABS && choiceRising()) return;
+        if (uiTabHit(tabs.prev)) {
+            game.previousDialogue();
+        } else if (uiTabHit(tabs.history)) {
             openChoiceHistory(4);
-        } else if (!activeGame().isFinished() && hit(50,20,130,50)) {
+        } else if (tabs.pause && !game.isReplaying() && !game.isFinished() && uiTabHit(tabs.pause)) {
             screen = 5;
         } else {
             gameMousePressed();
@@ -375,55 +522,36 @@ function activeGame() {
 }
 
 // 화면 번호만 바꾸므로 기존 대사 위치와 선택은 유지된다.
+const PAUSE_MENU = ['이어하기','선택 기록 확인','처음부터 다시 시작','메인 화면으로','대화 목록'];
 function pauseScreen() {
-    textAlign(CENTER, CENTER);
-    fill(195,174,143); textSize(22);
-    text(characterInfo[selectedCharacter-1].name + '의 이야기',640,100);
-    fill(242,229,206); textSize(45);
-    text('일시정지',640,170);
-    button('이어하기',450,245,380,65);
-    button('선택 기록 확인',450,330,380,65);
-    button('처음부터 다시 시작',450,415,380,65);
-    button('메인 화면으로',450,500,380,65);
-    button('대화 목록',450,585,380,55,activeGame().getReadingHistory().length>0);
+    uiBlurBackground(activeGame().currentPicture());
+    uiBook(BOOK, true);
+    let L = BOOK.L;
+    uiPageTitle('일시정지', L, L.y+40, 40);
+    uiText(characterInfo[selectedCharacter-1].name + '의 이야기', L.x+L.w/2, L.y+124, 24, UI_INK, CENTER, TOP, 170);
+    uiDivider(L.x+L.w/2, L.y+190, L.w-80);
+    uiMenu(PAUSE_MENU, L.x+L.w/2, L.y+250, [true,true,true,true,activeGame().getReadingHistory().length>0]);
 }
 
 function pauseMousePressed() {
-    if (hit(450,245,380,65)) {
+    let i = uiMenuIndex(PAUSE_MENU, BOOK.L.x+BOOK.L.w/2, BOOK.L.y+250);
+    if (i === 0) {
         screen = 4;
-    } else if (hit(450,330,380,65)) {
+    } else if (i === 1) {
         openChoiceHistory(5);
-    } else if (hit(450,415,380,65)) {
+    } else if (i === 2) {
         if (confirm('현재 진행 기록을 지우고 처음부터 시작할까요?')) {
             activeGame().startStory();
             screen = 4;
         }
-    } else if (hit(450,585,380,55)) {
+    } else if (i === 4) {
         openReadingHistory();
-    } else if (hit(450,500,380,65)) {
+    } else if (i === 3) {
         if (confirm('현재 진행 기록을 잃게 됩니다. 메인 화면으로 돌아갈까요?')) {
             selectedCharacter = 0;
             screen = 0;
         }
     }
-}
-
-function dialogueReplayScreen(entry,index,count,finished) {
-    textAlign(CENTER,CENTER); fill(195,174,143); textSize(21); textLeading(26);
-    text(entry.title,360,12,650,60);
-    if (!finished) button('일시정지',50,20,130,50);
-    button('대화 목록',195,20,150,50,activeGame().getReadingHistory().length>0);
-    button('선택 기록',1030,20,200,50);
-    pictureFit(entry.image,60,80,1160,390);
-    previousDialogueButton(index>0);
-    button('현재 대화',1030,422,170,45);
-    fill(48,40,32); rect(60,485,1160,190,10);
-    hoverOutline(60,485,1160,190);
-    fill(242,229,206); textAlign(LEFT,TOP); textSize(22); textLeading(30);
-    text(entry.text,85,505,1110,145);
-    fill(195,174,143); textAlign(RIGHT,CENTER); textSize(16);
-    text((index+1)+' / '+count,1195,660);
-    text(index<count-1?'클릭하여 다음 대화 ▼':'클릭하여 현재 대화로 ▼',1100,660);
 }
 
 let readingHistory=[];
@@ -437,27 +565,33 @@ function openReadingHistory() {
     screen=10;
 }
 
+// 대화 목록: 왼쪽 면에 장면, 오른쪽 면에 그때의 글
+const TAB_RESUME = {label:'이어하기', side:'L', y:102};
+function pageLinkPos() {
+    return {prev:{x:BOOK.L.x+10, y:BOOK.L.y+BOOK.L.h-62}, next:{x:BOOK.R.x+BOOK.R.w-200, y:BOOK.R.y+BOOK.R.h-62}};
+}
 function readingHistoryScreen() {
     let entry=readingHistory[readingPage];
-    textAlign(CENTER,CENTER); fill(242,229,206); textSize(38);
-    text('이전 대화',640,75);
-    textSize(24); fill(195,174,143); text(entry.title,90,125,1100,55);
-    pictureFit(entry.image,60,195,450,300);
-    fill(48,40,32); rect(540,195,680,310,10);
-    fill(242,229,206); textAlign(LEFT,TOP); textSize(21); textLeading(30);
-    text(entry.text,565,220,630,260);
-    textAlign(CENTER,CENTER); fill(195,174,143); textSize(18);
-    text('과거 대화를 살펴보세요. 선택과 진행 위치는 그대로 유지됩니다.',640,550);
-    text((readingPage+1)+' / '+readingHistory.length,640,585);
-    button('이전 문단',100,620,220,60,readingPage>0);
-    button('현재 대화로 돌아가기',450,620,380,60);
-    button('다음 문단',960,620,220,60,readingPage<readingHistory.length-1);
+    let L = BOOK.L, R = BOOK.R, links = pageLinkPos();
+    uiBlurBackground(entry.image);
+    uiBook();
+    uiPageTitle('이전 대화', L);
+    uiNamePlate(entry.title, L.x+L.w/2, L.y+126, 420);
+    uiCover(entry.image, L.x, L.y+215, L.w, 336);
+    uiCorners(L.x, L.y+215, L.w, 336);
+    uiTextBox('과거 대화를 살펴보세요. 선택과 진행 위치는 그대로 유지됩니다.', L.x+20, L.y+580, L.w-40, 80, 20, UI_INK, CENTER, 160);
+    uiTextBox(entry.text.replace(/\n/g,' '), R.x+20, R.y+40, R.w-40, R.h-150, 28, UI_INK);
+    uiText((readingPage+1)+' / '+readingHistory.length, R.x+R.w/2, R.y+R.h-34, 22, UI_INK, CENTER, CENTER, 160);
+    uiPageLink('이전 페이지', links.prev.x, links.prev.y, readingPage>0);
+    uiPageLink('다음 페이지', links.next.x, links.next.y, readingPage<readingHistory.length-1);
+    uiTab(TAB_RESUME);
 }
 
 function readingHistoryMouse() {
-    if (hit(450,620,380,60)) screen=4;
-    else if (hit(100,620,220,60) && readingPage>0) readingPage--;
-    else if (hit(960,620,220,60) && readingPage<readingHistory.length-1) readingPage++;
+    let links = pageLinkPos();
+    if (uiTabHit(TAB_RESUME)) screen=4;
+    else if (uiPageLinkHit(links.prev.x, links.prev.y) && readingPage>0) readingPage--;
+    else if (uiPageLinkHit(links.next.x, links.next.y) && readingPage<readingHistory.length-1) readingPage++;
 }
 
 function openChoiceHistory(returnScreen) {
@@ -466,44 +600,44 @@ function openChoiceHistory(returnScreen) {
     screen = 6;
 }
 
-// 한 페이지에 하나의 선택을 보여 주어 긴 문구도 읽을 수 있게 한다.
+// 선택 기록: 펼친 두 면에 선택을 하나씩 보여 준다.
+function historyTab() {
+    return {label: historyReturn===4 || historyReturn===5 ? '이어하기' : '이전', side:'L', y:102};
+}
+function historyRecord(record, page) {
+    let cx = page.x+page.w/2;
+    uiNamePlate(record.title, cx, page.y+235, 400);
+    uiTextBox(record.question || '', page.x+60, page.y+345, page.w-120, 100, 22, UI_INK, CENTER, 190);
+    if (record.image) { uiCover(record.image, cx-160, page.y+450, 320, 180); uiCorners(cx-160, page.y+450, 320, 180, 48); }
+    uiTextBox(record.choice+'. '+record.label, page.x+50, page.y+655, page.w-100, 130, 24, UI_INK, CENTER);
+}
 function choiceHistoryScreen() {
     let records = activeGame().getChoices();
-    textAlign(CENTER,CENTER);
-    fill(242,229,206); textSize(40);
-    text('선택 기록',640,75);
-    button('이전',50,40,130,50);
-    fill(195,174,143); textSize(20);
-    text('전체 '+records.length+'개',640,130);
+    let L = BOOK.L, R = BOOK.R, links = pageLinkPos();
+    uiBlurBackground(activeGame().currentPicture());
+    uiBook();
+    uiPageTitle('선택 기록', L);
+    uiText('전체 '+records.length+'개', L.x+L.w/2, L.y+124, 22, UI_INK, CENTER, TOP, 170);
+    uiTab(historyTab());
     if (records.length === 0) {
-        fill(242,229,206); textSize(26);
-        text('아직 내린 선택이 없습니다.',640,350);
+        uiText('아직 내린 선택이 없습니다.', L.x+L.w/2, L.y+L.h/2, 28, UI_INK, CENTER, CENTER);
         return;
     }
-    let record = records[historyPage];
-    fill(48,40,32); rect(100,175,1080,390,10);
-    textAlign(LEFT,TOP);
-    fill(195,174,143); textSize(22);
-    text('선택 내용',135,200);
-    fill(242,229,206); textSize(28); textLeading(35);
-    text((historyPage+1)+'. '+record.title,135,245,1010,75);
-    fill(195,174,143); textSize(20); textLeading(26);
-    text(record.question || '',135,325,1010,85);
-    fill(242,229,206); textSize(26); textLeading(33);
-    text(record.choice+'. '+record.label,135,420,1010,125);
-    button('이전 선택',100,610,220,65,historyPage>0);
-    button('다음 선택',960,610,220,65,historyPage<records.length-1);
-    fill(195,174,143); textAlign(CENTER,CENTER); textSize(20);
-    text((historyPage+1)+' / '+records.length,640,642);
+    let first = historyPage*2;
+    historyRecord(records[first], L);
+    if (records[first+1]) historyRecord(records[first+1], R);
+    uiPageLink('이전 페이지', links.prev.x, links.prev.y, historyPage>0);
+    uiPageLink('다음 페이지', links.next.x, links.next.y, first+2<records.length);
 }
 
 function historyMousePressed() {
     let records = activeGame().getChoices();
-    if (hit(50,40,130,50)) {
+    let links = pageLinkPos();
+    if (uiTabHit(historyTab())) {
         screen = historyReturn;
-    } else if (hit(100,610,220,65) && historyPage>0) {
+    } else if (uiPageLinkHit(links.prev.x, links.prev.y) && historyPage>0) {
         historyPage--;
-    } else if (hit(960,610,220,65) && historyPage<records.length-1) {
+    } else if (uiPageLinkHit(links.next.x, links.next.y) && historyPage*2+2<records.length) {
         historyPage++;
     }
 }
@@ -601,136 +735,158 @@ async function requestAIEnding() {
     }
 }
 
-// 한 페이지의 실제 글자 폭을 고려해 줄을 나눈다.
-function endingPaginate(content, widthLimit, maxLines) {
-    push();
-    textSize(23);
-    let lines = [];
-    for (let paragraph of String(content).split('\n')) {
-        let line = '';
-        for (let char of paragraph) {
-            if (line && textWidth(line + char) > widthLimit) {
-                lines.push(line);
-                line = '';
-            }
-            line += char;
-        }
-        lines.push(line);
-    }
-    pop();
-    let pages = [];
-    for (let i = 0; i < lines.length; i += maxLines) {
-        pages.push(lines.slice(i, i + maxLines).join('\n'));
+
+// 글을 책 면 크기에 맞게 나눈다.
+const ENDING_SIZE = 28;
+function endingRows(content, width) {
+    let rows = [];
+    for (let paragraph of String(content).split('\n')) rows.push(...uiWrap(paragraph, width, ENDING_SIZE));
+    return rows;
+}
+// capacities: 면마다 들어가는 줄 수를 차례로 반복한다.
+function chunkRows(rows, capacities) {
+    let pages = [], i = 0, k = 0;
+    while (i < rows.length) {
+        let cap = capacities[k % capacities.length];
+        let page = rows.slice(i, i+cap);
+        while (page.length && page[0] === '') page.shift();
+        pages.push(page.join('\n'));
+        i += cap; k++;
     }
     return pages.length ? pages : [''];
+}
+const ENDING_TEXT_TOP = 150, ENDING_TEXT_BOTTOM = 80;
+function endingCapacity() {
+    return floor((BOOK.L.h-ENDING_TEXT_TOP-ENDING_TEXT_BOTTOM)/(ENDING_SIZE*1.5));
+}
+function originalPages() {
+    return chunkRows(endingRows(endingRequest.payload.originalEnding, BOOK.L.w-40), [endingCapacity()]);
 }
 
 function showNewEnding(content, source) {
     generatedEnding = content;
     endingSource = source;
-    endingPages = endingPaginate(content, 1040, 11);
+    let cap = endingCapacity();
+    endingPages = chunkRows(endingRows(content, BOOK.L.w-40), [cap, cap]);
     endingPage = 0;
-    comparisonPages = endingPaginate(content, 490, 9);
+    comparisonPages = chunkRows(endingRows(content, BOOK.R.w-40), [cap]);
     comparisonPage = 0;
     originalComparisonPage = 0;
     endingStatus = 'done';
     screen = 8;
 }
 
-function endingHeader(title) {
-    textAlign(CENTER,CENTER); fill(242,229,206); textSize(40);
-    text(title,640,75);
-    button('이전',50,40,130,50);
+function endingTitle() {
+    return endingRequest.payload.character + '의 새로운 결말';
 }
 
+// 결말 만들기: 일시정지 화면과 같은 반쪽 책. 생성 중에는 펼친 책으로 바뀐다.
+const TAB_CANCEL = {label:'생성 요청 취소', side:'L', y:212};
+function endingMenu() {
+    return [endingStatus==='error'?'다시 시도':'AI 결말 생성','대본 결말 미리보기','API 전달 데이터 저장'];
+}
+function endingMenuTop() { return BOOK.L.y+400; }
 function endingRequestScreen() {
-    endingHeader('새로운 결말');
-    textAlign(CENTER,CENTER); fill(195,174,143); textSize(24);
-    text(endingRequest.payload.character+' / 선택 '+endingRequest.payload.choices.length+'개',640,150);
-    fill(242,229,206); textSize(30);
+    let L = BOOK.L, R = BOOK.R;
+    uiBlurBackground(activeGame().currentPicture());
     if (endingStatus === 'loading') {
+        uiBook();
+        uiPageTitle(endingTitle(), L);
         let dots = '.'.repeat(1 + floor(frameCount/20)%3);
-        text('결말을 생성하고 있습니다'+dots,640,320);
-        button('생성 요청 취소',450,500,380,65);
+        uiText('결말 생성 중'+dots, R.x+R.w-30, R.y+R.h-40, 32, UI_INK, RIGHT, CENTER);
+        uiTab(TAB_PREV);
+        uiTab(TAB_CANCEL);
         return;
     }
-    text('당신의 선택은 어떤 이야기를 남겼을까?',640,240);
-    if (endingError) {
-        fill(195,174,143); textSize(20); textLeading(28);
-        text(endingError,180,290,920,80);
-    }
-    button(endingStatus==='error'?'다시 시도':'AI 결말 생성',450,385,380,65);
-    button('대본 결말 미리보기',450,465,380,65);
-    button('API 전달 데이터 저장',450,545,380,65);
+    uiBook(BOOK, true);
+    uiPageTitle('새로운 결말', L, L.y+40, 40);
+    uiText(endingRequest.payload.character+' · 선택 '+endingRequest.payload.choices.length+'개', L.x+L.w/2, L.y+124, 24, UI_INK, CENTER, TOP, 170);
+    uiTextBox('당신의 선택은 어떤 이야기를 남겼을까?', L.x+30, L.y+190, L.w-60, 100, 30, UI_INK, CENTER);
+    if (endingError) uiTextBox(endingError, L.x+30, L.y+290, L.w-60, 100, 20, [120,40,30], CENTER);
+    uiDivider(L.x+L.w/2, endingMenuTop()-45, L.w-80);
+    uiMenu(endingMenu(), L.x+L.w/2, endingMenuTop());
+    uiTab(TAB_PREV);
 }
 
 function endingRequestMouse() {
-    if (hit(50,40,130,50)) { requestNumber++; screen=4; return; }
+    if (uiTabHit(TAB_PREV)) { requestNumber++; screen=4; return; }
     if (endingStatus==='loading') {
-        if (hit(450,500,380,65)) { requestNumber++; endingStatus='idle'; }
+        if (uiTabHit(TAB_CANCEL)) { requestNumber++; endingStatus='idle'; }
         return;
     }
-    if (hit(450,385,380,65)) requestAIEnding();
-    else if (hit(450,465,380,65)) {
+    let i = uiMenuIndex(endingMenu(), BOOK.L.x+BOOK.L.w/2, endingMenuTop());
+    if (i === 0) requestAIEnding();
+    else if (i === 1) {
         showNewEnding(endingRequest.payload.fixedEnding.text.join('\n\n'),'대본 결말 / AI 미생성');
-    } else if (hit(450,545,380,65)) saveJSON(endingRequest,'ending_request.json');
+    } else if (i === 2) saveJSON(endingRequest,'ending_request.json');
 }
 
+// 새 결말: 두 면을 한 번에 넘긴다.
+const TAB_COMPARE = {label:'원작과 비교', side:'R', y:785};
+const TAB_SAVE = {label:'결말 저장', side:'R', y:893};
 function newEndingScreen() {
-    endingHeader('당신이 만든 결말');
-    textAlign(CENTER,CENTER); fill(195,174,143); textSize(20);
-    text(endingSource,640,125);
-    fill(48,40,32); rect(80,160,1120,390,10);
-    fill(242,229,206); textAlign(LEFT,TOP); textSize(23); textLeading(32);
-    text(endingPages[endingPage],120,180);
-    button('이전 페이지',80,565,180,50,endingPage>0);
-    button('다음 페이지',1020,565,180,50,endingPage<endingPages.length-1);
-    fill(195,174,143); textAlign(CENTER,CENTER); textSize(18);
-    text((endingPage+1)+' / '+endingPages.length,640,590);
-    button('원작과 비교',450,635,380,55);
-    button('결말 저장',80,635,180,55);
+    let L = BOOK.L, R = BOOK.R, links = pageLinkPos();
+    uiBlurBackground(activeGame().currentPicture());
+    uiBook();
+    uiPageTitle(endingTitle(), L);
+    uiText(endingSource, L.x+L.w/2, L.y+120, 22, UI_INK, CENTER, TOP, 170);
+    uiText(endingPages[endingPage*2] || '', L.x+20, L.y+ENDING_TEXT_TOP, ENDING_SIZE, UI_INK);
+    uiText(endingPages[endingPage*2+1] || '', R.x+20, R.y+ENDING_TEXT_TOP, ENDING_SIZE, UI_INK);
+    let spreads = ceil(endingPages.length/2);
+    uiPageLink('이전 페이지', links.prev.x, links.prev.y, endingPage>0);
+    uiPageLink('다음 페이지', links.next.x, links.next.y, endingPage<spreads-1);
+    uiTab(TAB_PREV);
+    uiTab(TAB_COMPARE);
+    uiTab(TAB_SAVE);
 }
 
 function newEndingMouse() {
-    if (hit(50,40,130,50)) { endingStatus='idle'; screen=7; }
-    else if (hit(80,565,180,50) && endingPage>0) endingPage--;
-    else if (hit(1020,565,180,50) && endingPage<endingPages.length-1) endingPage++;
-    else if (hit(450,635,380,55)) { comparisonPage=0; originalComparisonPage=0; screen=9; }
-    else if (hit(80,635,180,55)) saveStrings([endingSource,generatedEnding],'ending.txt');
+    let links = pageLinkPos(), spreads = ceil(endingPages.length/2);
+    if (uiTabHit(TAB_PREV)) { endingStatus='idle'; screen=7; }
+    else if (uiPageLinkHit(links.prev.x, links.prev.y) && endingPage>0) endingPage--;
+    else if (uiPageLinkHit(links.next.x, links.next.y) && endingPage<spreads-1) endingPage++;
+    else if (uiTabHit(TAB_COMPARE)) { comparisonPage=0; originalComparisonPage=0; screen=9; }
+    else if (uiTabHit(TAB_SAVE)) saveStrings([endingSource,generatedEnding],'ending.txt');
 }
 
+// 원작과 비교: 왼쪽 면은 원작, 오른쪽 면은 내 결말. 면마다 따로 넘긴다.
+const TAB_HISTORY = {label:'선택 기록', side:'L', y:212};
+const TAB_OTHER = {label:'다른 인물 선택', side:'R', y:758};
+const TAB_MAIN = {label:'메인 화면', side:'R', y:893};
+function comparisonLinks() {
+    let L = BOOK.L, R = BOOK.R, y = L.y+L.h-62;
+    return {lp:{x:L.x+10,y:y}, ln:{x:L.x+L.w-200,y:y}, rp:{x:R.x+10,y:y}, rn:{x:R.x+R.w-200,y:y}};
+}
 function comparisonScreen() {
-    endingHeader('원작과 당신의 결말');
-    fill(48,40,32); rect(60,150,560,400,10); rect(660,150,560,400,10);
-    textAlign(LEFT,TOP); fill(195,174,143); textSize(25);
-    text('원작 결말',85,175); text('당신의 결말',685,175);
-    textSize(16);
-    text('원문을 바탕으로 직접 작성',85,208);
-    text(endingSource,685,208);
-    let originals = endingPaginate(endingRequest.payload.originalEnding,490,9);
-    fill(242,229,206); textSize(23); textLeading(32);
-    text(originals[originalComparisonPage],85,245);
-    text(comparisonPages[comparisonPage],685,245);
-    button('이전',60,565,130,50,originalComparisonPage>0);
-    button('다음',490,565,130,50,originalComparisonPage<originals.length-1);
-    button('이전',660,565,130,50,comparisonPage>0);
-    button('다음',1090,565,130,50,comparisonPage<comparisonPages.length-1);
-    fill(195,174,143); textAlign(CENTER,CENTER); textSize(18);
-    text((originalComparisonPage+1)+' / '+originals.length,340,590);
-    text((comparisonPage+1)+' / '+comparisonPages.length,940,590);
-    button('선택 기록',60,635,240,55);
-    button('다른 인물 선택',450,635,380,55);
-    button('메인 화면',980,635,240,55);
+    let L = BOOK.L, R = BOOK.R, k = comparisonLinks();
+    let originals = originalPages();
+    uiBlurBackground(activeGame().currentPicture());
+    uiBook();
+    uiPageTitle('원작 결말', L);
+    uiPageTitle('당신이 만든 결말', R);
+    uiText('원문을 바탕으로 직접 작성', L.x+L.w/2, L.y+120, 22, UI_INK, CENTER, TOP, 170);
+    uiText(endingSource, R.x+R.w/2, R.y+120, 22, UI_INK, CENTER, TOP, 170);
+    uiText(originals[originalComparisonPage] || '', L.x+20, L.y+ENDING_TEXT_TOP, ENDING_SIZE, UI_INK);
+    uiText(comparisonPages[comparisonPage] || '', R.x+20, R.y+ENDING_TEXT_TOP, ENDING_SIZE, UI_INK);
+    uiPageLink('이전 페이지', k.lp.x, k.lp.y, originalComparisonPage>0);
+    uiPageLink('다음 페이지', k.ln.x, k.ln.y, originalComparisonPage<originals.length-1);
+    uiPageLink('이전 페이지', k.rp.x, k.rp.y, comparisonPage>0);
+    uiPageLink('다음 페이지', k.rn.x, k.rn.y, comparisonPage<comparisonPages.length-1);
+    uiTab(TAB_PREV);
+    uiTab(TAB_HISTORY);
+    uiTab(TAB_OTHER);
+    uiTab(TAB_MAIN);
 }
 
 function comparisonMouse() {
-    let originalCount = endingPaginate(endingRequest.payload.originalEnding,490,9).length;
-    if (hit(50,40,130,50)) screen=8;
-    else if (hit(60,565,130,50) && originalComparisonPage>0) originalComparisonPage--;
-    else if (hit(490,565,130,50) && originalComparisonPage<originalCount-1) originalComparisonPage++;
-    else if (hit(660,565,130,50) && comparisonPage>0) comparisonPage--;
-    else if (hit(1090,565,130,50) && comparisonPage<comparisonPages.length-1) comparisonPage++;
-    else if (hit(60,635,240,55)) openChoiceHistory(9);
-    else if (hit(450,635,380,55)) { selectedCharacter=0; screen=2; }
-    else if (hit(980,635,240,55)) { selectedCharacter=0; screen=0; }
+    let k = comparisonLinks();
+    let originalCount = originalPages().length;
+    if (uiTabHit(TAB_PREV)) screen=8;
+    else if (uiPageLinkHit(k.lp.x,k.lp.y) && originalComparisonPage>0) originalComparisonPage--;
+    else if (uiPageLinkHit(k.ln.x,k.ln.y) && originalComparisonPage<originalCount-1) originalComparisonPage++;
+    else if (uiPageLinkHit(k.rp.x,k.rp.y) && comparisonPage>0) comparisonPage--;
+    else if (uiPageLinkHit(k.rn.x,k.rn.y) && comparisonPage<comparisonPages.length-1) comparisonPage++;
+    else if (uiTabHit(TAB_HISTORY)) openChoiceHistory(9);
+    else if (uiTabHit(TAB_OTHER)) { selectedCharacter=0; screen=2; }
+    else if (uiTabHit(TAB_MAIN)) { selectedCharacter=0; screen=0; }
 }
