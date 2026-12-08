@@ -53,6 +53,12 @@ node server.mjs
 
 기존 `server.mjs`를 Render의 무료 Node.js Web Service로 실행한다. 별도의 유료 데이터베이스나 서버 패키지는 필요하지 않다.
 
+공개 서버: https://karamazov-group-g-api.onrender.com
+
+팀원용 게임: https://dalejang666.github.io/karamazov_group-G/karamazov/
+
+팀원들은 게임 링크를 열고 마지막에 **AI 결말 생성**을 누르면 된다. 각자 Node.js를 설치하거나 API 키를 입력할 필요가 없다. GitHub Pages의 `ending-config.js`가 공개 서버 주소를 지정한다. 로컬 개발 실행은 기존 방식대로 사용할 수 있다.
+
 1. Render에 로그인하고 저장소 `dalejang666/karamazov_group-G`를 연결한다. 저장소 접근 권한은 이 저장소만 선택한다.
 2. Blueprint로 `render.yaml`을 사용하거나 Web Service를 직접 만든다. 직접 만들 때는 Node, main 브랜치, Free 요금제, 빌드 명령 `node --check server.mjs && node --check ending-replay.mjs`, 시작 명령 `node server.mjs`를 설정한다.
 3. 비밀 환경 변수 `GEMINI_API_KEY`에 키를 넣는다. 파일이나 GitHub에는 키를 올리지 않는다. 나머지 설정은 `render.yaml`을 따른다. `PORT`는 Render가 정하므로 별도로 고정하지 않는다.
@@ -63,4 +69,6 @@ node server.mjs
 
 동일한 선택의 생성 결과는 메모리에 30분 보관한다. 같은 선택으로 동시에 요청하면 한 번만 생성하며, 다른 결말은 기본 두 개까지 동시에 생성한다. 서버를 재시작하면 보관 결과가 사라진다. 한 시간의 새 생성 요청은 기본 40회이며 `MAX_HOURLY_REQUESTS`로 조절한다. CORS는 GitHub Pages와 로컬 개발 주소를 허용한다. 이 설정은 팀 발표용 사용량 제한이며 사용자 인증을 대신하지 않는다.
 
-검사: `node --test tests/public-server.test.mjs`
+현재 Render 서비스는 공개 저장소 URL로 연결했다. 서버나 대본을 수정한 뒤에는 Render 대시보드에서 **Manual Deploy → Deploy latest commit**으로 최신 main을 다시 배포한다. GitHub Pages 배포와 서버 배포는 별개다. 현재 서버는 미국 Oregon 지역을 사용한다. 처음 시도한 Singapore 서버에서는 Google의 위치 인식 오류가 발생하여 이전했다.
+
+검사: `node --test tests/public-server.test.mjs tests/ending-client.test.mjs`

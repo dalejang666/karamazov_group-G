@@ -1,9 +1,9 @@
 services:
   - type: web
-    name: karamazov-group-g
+    name: karamazov-group-g-api
     runtime: node
     plan: free
-    region: singapore
+    region: oregon
     branch: main
     buildCommand: node --check server.mjs && node --check ending-replay.mjs
     startCommand: node server.mjs
