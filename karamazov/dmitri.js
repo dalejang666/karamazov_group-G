@@ -24,6 +24,7 @@ function createDmitriGame() {
     let gameState = {};
     let choices = [];
     let events = [];
+    let readingPages = new WeakMap();
     let currentScene = null;
     let phase = '';
     let gameTitle = '';
@@ -88,20 +89,9 @@ function createDmitriGame() {
         }
         return clean;
     }
-    // 긴 문단은 화면을 벗어나지 않도록 약 210자씩 나눈다.
+    // 긴 문단은 책 아래쪽 글 칸(3줄)에 맞게 나눈다.
     function paginate(lines) {
-        let result=[];
-        for (let line of lines) {
-            let rest=line;
-            while (rest.length>210) {
-                let cut=rest.lastIndexOf(' ',210);
-                if (cut<100) cut=210;
-                result.push(rest.slice(0,cut));
-                rest=rest.slice(cut).trimStart();
-            }
-            if (rest) result.push(rest);
-        }
-        return result;
+        return uiPaginateParagraphs(lines.filter(function(line) { return line; }), STORY_W, STORY_SIZE, STORY_LINES);
     }
     function readScene(newPhase,title,lines,path) {
         phase=newPhase;
@@ -111,13 +101,16 @@ function createDmitriGame() {
         gameTypingIndex=0;
         if (path!==gamePicture || phase==='opening') gameAlpha=0;
         gamePicture=path || gamePicture;
-        events.push({phase:phase,title:title,paragraphs:lines.slice(),image:gamePicture});
+        let event={phase:phase,title:title,paragraphs:lines.slice(),image:gamePicture};
+        events.push(event);
+        readingPages.set(event,paragraphs);
         // 빈 연결 문단은 자동으로 다음 단계로 넘어간다.
         if (paragraphs.length===0) finishReading();
     }
 
     // 9. 인물별 시작 함수 (각 플레이 기록은 독립적이다.)
     function startStory() {
+        resetChoiceAnimation();
         story=characterData;
         gameState=Object.assign({},story.initial_state);
         choices=[]; events=[]; endingPayload=null; currentScene=null; lastOption=null;
@@ -220,88 +213,66 @@ function createDmitriGame() {
             originalEnding:story.original_ending,aiRules:(story.ai_rules||[]).slice()};
     }
 
-    // 13. 네 인물의 공통 게임 화면
+    // 13. 네 인물의 공통 게임 화면 (그리는 방법은 sketch.js에 있다)
     function gameScreen() {
         if (isReplaying()) {
             dialogueReplayScreen(replayPages[replayIndex],replayIndex,replayPages.length,phase==='finished');
             return;
         }
         if (phase==='finished') {
-            textAlign(CENTER,CENTER); fill(242,229,206); textSize(38);
-            text(story.character+'의 이야기가 끝났습니다.',640,200);
-            textSize(25); text(endingPayload.fixedEnding.title,640,285);
-            textSize(18); text('기록된 선택: '+choices.length+'개',640,350);
-            button('새로운 결말 만들기',470,390,340,60);
-            button('선택 기록 저장',470,465,340,55);
-            button('선택 기록 보기',1030,20,200,50);
-            button('대화 목록',195,20,150,50,getReadingHistory().length>0);
-            previousDialogueButton(hasPreviousDialogue());
-            button('인물 다시 선택',470,535,340,55);
+            finishedScreen({character:story.character, title:endingPayload.fixedEnding.title, count:choices.length,
+                picture:gamePicture, hasPrevious:hasPreviousDialogue(), hasHistory:getReadingHistory().length>0});
             return;
         }
-        textAlign(CENTER,CENTER); fill(195,174,143); textSize(21);
-        textLeading(26); text(gameTitle,360,12,650,60);
-        button('대화 목록',195,20,150,50,getReadingHistory().length>0);
-        button('선택 기록 '+choices.length+'개',1030,20,200,50);
-        button('일시정지',50,20,130,50);
         gameAlpha=min(255,gameAlpha+5);
-        pictureFit(gamePicture,60,80,1160,390,gameAlpha);
         if (phase==='choice') {
-            fill(0,190); rect(0,75,1280,645);
-            textAlign(CENTER,CENTER); fill(195,174,143); textSize(24);
-            text('선택',640,210);
-            fill(242,229,206); textSize(29); textLeading(36);
-            text(variant(currentScene,'question'),150,245,980,95);
-            button('A. '+variant(currentScene.options.A,'label'),180,365,920,72);
-            button('B. '+variant(currentScene.options.B,'label'),180,465,920,72);
-            let hovered = hit(180,365,920,72) ? currentScene.options.A :
-                hit(180,465,920,72) ? currentScene.options.B : null;
-            if (hovered) choiceHint(variant(hovered,'hint'));
-            previousDialogueButton(hasPreviousDialogue(),true);
+            choiceScreen({title:gameTitle, picture:gamePicture,
+                text:paragraphs.join(' ').replace(/\n/g,' '),
+                question:variant(currentScene,'question'),
+                A:variant(currentScene.options.A,'label'), B:variant(currentScene.options.B,'label'),
+                hintA:variant(currentScene.options.A,'hint'), hintB:variant(currentScene.options.B,'hint'),
+                hasPrevious:hasPreviousDialogue()});
             return;
         }
-        fill(48,40,32); rect(60,485,1160,190,10);
-        hoverOutline(60,485,1160,190);
         let line=paragraphs[page]||'';
         if (frameCount%typingSpeed===0 && gameTypingIndex<line.length) gameTypingIndex++;
-        fill(242,229,206); textAlign(LEFT,TOP); textSize(22); textLeading(30);
-        text(line.substring(0,gameTypingIndex),85,505,1110,145);
-        fill(195,174,143); textAlign(RIGHT,CENTER); textSize(16);
-        text((page+1)+' / '+paragraphs.length,1195,660);
-        if (gameTypingIndex===line.length) text('클릭하여 계속 ▼',1100,660);
-        previousDialogueButton(hasPreviousDialogue());
+        readingScreen({title:gameTitle, picture:gamePicture, alpha:gameAlpha, portrait:characterData.portrait,
+            text:line.substring(0,gameTypingIndex), done:gameTypingIndex===line.length,
+            hasPrevious:hasPreviousDialogue(), finished:false});
     }
 
     function gameMousePressed() {
         if (isReplaying()) {
-            if (hit(1030,422,170,45)) resumeDialogue();
-            else if (hit(60,485,1160,190)) {
+            if (uiTabHit(READ_TABS.resume)) resumeDialogue();
+            else if (readAreaHit()) {
                 if (replayIndex<replayPages.length-1) replayIndex++;
                 else resumeDialogue();
             }
             return;
         }
         if (phase==='finished') {
-            if (hit(470,390,340,60)) beginEnding();
-            else if (hit(470,465,340,55)) saveJSON(endingPayload,story.character+'_choices.json');
-            else if (hit(470,535,340,55)) { screen=2; selectedCharacter=0; }
-            return;
-        }
-        if (hit(50,20,130,50)) {
-            if (choices.length===0 || confirm('진행 중인 선택을 잃게 됩니다. 돌아갈까요?')) screen=3;
+            let i=finishedMenuIndex();
+            if (i===0) beginEnding();
+            else if (i===1) saveJSON(endingPayload,story.character+'_choices.json');
+            else if (i===2) openReadingHistory();
+            else if (i===3) { screen=2; selectedCharacter=0; }
             return;
         }
         if (phase==='choice') {
-            if (hit(180,365,920,72)) choose('A');
-            else if (hit(180,465,920,72)) choose('B');
-        } else if (hit(60,485,1160,190)) advance();
+            let key=choiceHit();
+            if (key) startChoiceWriting(key, variant(currentScene,'question'), function() { choose(key); });
+        } else if (readAreaHit()) advance();
     }
-
 
     // 공통 기록 화면에 읽기 전용 복사본을 전달한다.
     function getChoices() {
-        return choices.map(function(choice) { return Object.assign({}, choice); });
+        return choices.map(function(choice) {
+            let seen=events.filter(function(e){ return e.phase==='setup' && e.title===choice.title; }).pop();
+            return Object.assign({image:seen ? seen.image : ''}, choice);
+        });
     }
+    function currentPicture() { return gamePicture; }
+    function isChoosing() { return phase==='choice'; }
     function previousPages() {
         let records=getReadingHistory();
         if (phase!=='choice' && phase!=='finished' && gameTypingIndex===(paragraphs[page]||'').length) records.pop();
@@ -321,7 +292,7 @@ function createDmitriGame() {
         let history=[];
         for (let i=0; i<events.length; i++) {
             let event=events[i];
-            let lines=paginate(event.paragraphs);
+            let lines=readingPages.get(event) || paginate(event.paragraphs);
             let count=lines.length;
             if (i===events.length-1 && phase!=='choice' && phase!=='finished') {
                 count=page+(gameTypingIndex===(paragraphs[page]||'').length ? 1 : 0);
@@ -335,7 +306,7 @@ function createDmitriGame() {
     function getEndingPayload() { return endingPayload ? JSON.parse(JSON.stringify(endingPayload)) : null; }
     function isFinished() { return phase === 'finished'; }
 
-    return {loadData, loadPictures, portrait, startStory, gameScreen, gameMousePressed, getChoices, getReadingHistory, previousDialogue, resumeDialogue, isReplaying, isFinished, getEndingPayload};
+    return {loadData, loadPictures, portrait, startStory, gameScreen, gameMousePressed, getChoices, getReadingHistory, previousDialogue, resumeDialogue, isReplaying, isFinished, getEndingPayload, currentPicture, isChoosing};
 }
 
 function loadDmitriData() { dmitriGame.loadData(); }
