@@ -24,6 +24,7 @@ function createDmitriGame() {
     let gameState = {};
     let choices = [];
     let events = [];
+    let readingPages = new WeakMap();
     let currentScene = null;
     let phase = '';
     let gameTitle = '';
@@ -100,13 +101,16 @@ function createDmitriGame() {
         gameTypingIndex=0;
         if (path!==gamePicture || phase==='opening') gameAlpha=0;
         gamePicture=path || gamePicture;
-        events.push({phase:phase,title:title,paragraphs:lines.slice(),image:gamePicture});
+        let event={phase:phase,title:title,paragraphs:lines.slice(),image:gamePicture};
+        events.push(event);
+        readingPages.set(event,paragraphs);
         // 빈 연결 문단은 자동으로 다음 단계로 넘어간다.
         if (paragraphs.length===0) finishReading();
     }
 
     // 9. 인물별 시작 함수 (각 플레이 기록은 독립적이다.)
     function startStory() {
+        resetChoiceAnimation();
         story=characterData;
         gameState=Object.assign({},story.initial_state);
         choices=[]; events=[]; endingPayload=null; currentScene=null; lastOption=null;
@@ -288,7 +292,7 @@ function createDmitriGame() {
         let history=[];
         for (let i=0; i<events.length; i++) {
             let event=events[i];
-            let lines=paginate(event.paragraphs);
+            let lines=readingPages.get(event) || paginate(event.paragraphs);
             let count=lines.length;
             if (i===events.length-1 && phase!=='choice' && phase!=='finished') {
                 count=page+(gameTypingIndex===(paragraphs[page]||'').length ? 1 : 0);

@@ -8,10 +8,16 @@ import { fileURLToPath } from 'node:url';
 const directory = path.join(path.dirname(fileURLToPath(import.meta.url)), 'karamazov');
 const names = { '드미트리': 'dmitri', '이반': 'ivan', '알료샤': 'alyosha', '그루셴카': 'grushenka' };
 const stories = Object.fromEntries(Object.values(names).map(name => [name + '.json', fs.readFileSync(path.join(directory, name + '.json'), 'utf8')]));
-const scripts = [...Object.values(names), 'sketch'].map(name => new vm.Script(fs.readFileSync(path.join(directory, name + '.js'), 'utf8'), { filename: name + '.js' }));
+const scripts = ['ui', ...Object.values(names), 'sketch'].map(name => new vm.Script(fs.readFileSync(path.join(directory, name + '.js'), 'utf8'), { filename: name + '.js' }));
 const replay = new vm.Script(`
+    loadUIAssets=function(){};
     preload();
-    pictureFit=function(){};
+    readingScreen=function(){};
+    choiceScreen=function(){serverAtChoice=true;};
+    finishedScreen=function(){};
+    readAreaHit=function(){return true;};
+    choiceHit=function(){return serverSelectedChoice;};
+    startChoiceWriting=function(key,question,done){done();};
     const serverGame={dmitri:dmitriGame,ivan:ivanGame,alyosha:alyoshaGame,grushenka:grushenkaGame}[serverCharacter];
     serverGame.startStory();
     let serverChoiceIndex=0;
@@ -28,7 +34,7 @@ const replay = new vm.Script(`
         if(serverAtChoice){
             const selected=serverChoices[serverChoiceIndex++];
             if(!selected) throw new Error('missing_choices');
-            mouseX=300;mouseY=selected.choice==='A'?390:490;
+            serverSelectedChoice=selected.choice;
             serverGame.gameMousePressed();
             const actual=serverGame.getChoices().at(-1);
             if(!actual || actual.scene!==selected.scene || actual.choice!==selected.choice) throw new Error('wrong_scene');
@@ -49,15 +55,16 @@ export function replayEndingRequest(input) {
         return { scene: choice.scene, choice: choice.choice };
     });
     const context = {
-        serverCharacter: character, serverChoices: choices, serverAtChoice: false,
+        serverCharacter: character, serverChoices: choices, serverAtChoice: false, serverSelectedChoice: null,
         mouseX: -1, mouseY: -1, frameCount: 1,
-        CENTER: 'center', LEFT: 'left', RIGHT: 'right', TOP: 'top', ARROW: 'default', HAND: 'pointer',
+        CENTER: 'center', LEFT: 'left', RIGHT: 'right', TOP: 'top', ARROW: 'default', HAND: 'pointer', BOLD: 'bold',
         min: Math.min, max: Math.max, floor: Math.floor,
         loadJSON: file => JSON.parse(stories[file]),
+        loadImage: () => null,
         textWidth: value => String(value).length * 20,
         confirm: () => false
     };
-    for (const name of ['push','pop','fill','noFill','stroke','noStroke','strokeWeight','rect','line','textAlign','textSize','textLeading','cursor','tint','image','noTint']) context[name] = () => {};
+    for (const name of ['push','pop','fill','noFill','stroke','noStroke','strokeWeight','rect','line','textAlign','textSize','textLeading','textFont','textStyle','cursor','tint','image','noTint']) context[name] = () => {};
     context.text = value => { if (String(value).startsWith('A. ')) context.serverAtChoice = true; };
     vm.createContext(context, { codeGeneration: { strings: false, wasm: false } });
     for (const script of scripts) script.runInContext(context, { timeout: 1000 });

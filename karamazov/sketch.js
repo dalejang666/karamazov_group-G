@@ -418,6 +418,12 @@ function choiceScreen(st) {
 }
 // 선택지를 누르면 글씨가 써지는 효과가 끝난 뒤 done을 부른다.
 let choiceWriting = null;
+function resetChoiceAnimation() {
+    choiceWriting = null;
+    choiceRise = null;
+    choiceFall = null;
+    choiceRects = {};
+}
 function startChoiceWriting(key, question, done) {
     if (choiceWriting) return;
     choiceWriting = {key: key, question: question, shown: 0, doneAt: 0, done: done};
@@ -800,7 +806,7 @@ function endingRequestScreen() {
     }
     uiBook(BOOK, true);
     uiPageTitle('새로운 결말', L, L.y+40, 40);
-    uiText(endingRequest.payload.character+' · 선택 '+endingRequest.payload.choices.length+'개', L.x+L.w/2, L.y+124, 24, UI_INK, CENTER, TOP, 170);
+    uiText(endingRequest.payload.character+' / 선택 '+endingRequest.payload.choices.length+'개', L.x+L.w/2, L.y+124, 24, UI_INK, CENTER, TOP, 170);
     uiTextBox('당신의 선택은 어떤 이야기를 남겼을까?', L.x+30, L.y+190, L.w-60, 100, 30, UI_INK, CENTER);
     if (endingError) uiTextBox(endingError, L.x+30, L.y+290, L.w-60, 100, 20, [120,40,30], CENTER);
     uiDivider(L.x+L.w/2, endingMenuTop()-45, L.w-80);
