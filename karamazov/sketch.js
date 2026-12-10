@@ -26,7 +26,7 @@ let storyText = "러시아의 한 지방 도시.\n" +
 let characterInfo = [
     {name:"드미트리", fullName:"드미트리 카라마조프", role:"장남", theme:"욕망과 책임",
      intro:"충동적이고 열정적인 카라마조프가의 장남.\n아버지와 재산 문제로 갈등하고 있으며,\n약혼녀 카테리나가 있지만 그루셴카를 사랑한다.\n\n사랑과 돈, 명예와 양심 사이에서\n당신은 어떤 선택을 내릴 것인가?",
-     relation:"표도르 : 아버지이자 그루셴카를 둘러싼 연적\n카테리나 : 약혼녀\n그루셴카 : 구애하고 있는 여인\n이반 : 동생\n알료샤 : 막내동생", start:"아버지와의 재산 분쟁과 그루셴카를 둘러싼 갈등에서 시작한다."},
+     relation:"표도르 : 아버지. 어머니의 유산을 두고 다투며, 그루셴카에게도 구애하는 연적이다.\n카테리나 : 약혼녀. 친척에게 보내 달라며 내게 3,000루블을 맡겼다.\n그루셴카 : 내가 사랑하는 여인. 아버지도 구애하지만 아직 누구와 살겠다고 약속하지 않았다.\n이반 : 어머니가 다른 동생. 대학을 마치고 신문에 글을 쓰는 청년이다.\n알료샤 : 어머니가 다른 막내동생. 수도원 수련생이며 내 고민을 털어놓는 상대다.", start:"아버지와의 재산 분쟁과 그루셴카를 둘러싼 갈등에서 시작한다."},
     {name:"이반", fullName:"이반 카라마조프", role:"차남", theme:"사상과 책임",
      intro:"모스크바에서 대학을 마치고 신문에 글을 쓰는 청년.\n아이들의 고통을 신의 뜻으로 받아들이지 못한다.\n영혼이 죽음 뒤에도 살아남지 않는다면,\n무엇을 근거로 선하게 살아야 하는지 고민한다.\n\n아버지 집에 머물지만 가족에게 쉽게 속내를 보이지 않는다.",
      relation:"드미트리 : 이복형. 충동적인 군인 출신\n알료샤 : 같은 어머니에게서 태어난 동생. 수도원 수련생\n스메르쟈코프 : 아버지 집 하인. 이복형제라는 소문이 있다", start:"마을의 술집에서 동생 알료샤와 대화를 나누게 된다."},
@@ -182,35 +182,39 @@ function storyScreen() {
     uiTab(TAB_NEXT);
 }
 function relationBox(name,role,cx,y) {
-    noStroke(); fill(65,52,40); rect(cx-80,y,160,110,8);
-    uiText(name,cx,y+36,31,UI_WHITE,CENTER,CENTER);
-    if (role) uiText(role,cx,y+82,25,UI_WHITE,CENTER,CENTER,210);
+    noStroke(); fill(52,40,29); rect(cx-88,y,176,role ? 124 : 96,8);
+    uiText(name,cx,y+(role ? 33 : 48),28,UI_WHITE,CENTER,CENTER);
+    if (role) uiText(role,cx,y+92,36,UI_WHITE,CENTER,CENTER);
+}
+function relationLabel(label,x,y) {
+    noStroke(); fill(246,235,211); rect(x-55,y-30,110,60,8);
+    uiText(label,x,y,36,UI_INK,CENTER,CENTER);
 }
 function drawRelationship(page) {
     push();
     let cx=page.x+page.w/2, left=page.x+92, right=page.x+page.w-92, top=page.y+190;
     stroke(120,98,70); strokeWeight(3);
-    line(cx,top+110,cx,top+160); line(left,top+160,right,top+160);
+    line(cx,top+124,cx,top+160); line(left,top+160,right,top+160);
     for (let x of [left,cx,right]) line(x,top+160,x,top+220);
     stroke(150,80,50);
-    line(cx-80,top+55,page.x+3,top+55);
+    line(cx-88,top+55,page.x+3,top+55);
     line(page.x+3,top+55,page.x+3,top+275);
-    line(page.x+3,top+275,left-80,top+275);
+    line(page.x+3,top+275,left-88,top+275);
     stroke(140,105,50);
-    line(left,top+330,left,top+515); line(left,top+515,cx-80,top+515);
-    line(cx-80,top+515,cx-94,top+505); line(cx-80,top+515,cx-94,top+525);
+    line(left,top+344,left,top+508); line(left,top+508,cx-88,top+508);
+    line(cx-88,top+508,cx-102,top+498); line(cx-88,top+508,cx-102,top+518);
     let edge=page.x+page.w-3;
-    line(cx+80,top+55,edge,top+55); line(edge,top+55,edge,top+515);
-    line(edge,top+515,cx+80,top+515);
-    line(cx+80,top+515,cx+94,top+505); line(cx+80,top+515,cx+94,top+525);
+    line(cx+88,top+55,edge,top+55); line(edge,top+55,edge,top+508);
+    line(edge,top+508,cx+88,top+508);
+    line(cx+88,top+508,cx+102,top+498); line(cx+88,top+508,cx+102,top+518);
     relationBox('표도르','아버지',cx,top);
     relationBox('드미트리','장남',left,top+220);
     relationBox('이반','차남',cx,top+220);
     relationBox('알료샤','막내',right,top+220);
     relationBox('그루셴카','',cx,top+460);
-    uiText('연적',page.x+100,top+25,27,UI_INK,CENTER,CENTER);
-    uiText('구애',left+48,top+470,27,UI_INK,CENTER,CENTER);
-    uiText('구애',edge-48,top+470,27,UI_INK,CENTER,CENTER);
+    relationLabel('연적',page.x+100,top+55);
+    relationLabel('구애',left+30,top+410);
+    relationLabel('구애',edge-58,top+410);
     pop();
 }
 
