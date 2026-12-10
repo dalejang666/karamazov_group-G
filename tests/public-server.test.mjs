@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
+import fs from 'node:fs';
 import { replayEndingRequest } from '../ending-replay.mjs';
 
 const dmitri = {character:'드미트리',choices:['C1','C2','C3','C4','C5','C6','C7','C8'].map(scene=>({scene,choice:'A'}))};
@@ -22,7 +23,7 @@ test('팀 대본에서 결말을 다시 확정하고 브라우저의 조작된 �
     assert.equal(replayEndingRequest(ivan).payload.fixedEnding.id,'B0');
 });
 
-test('공개 서버의 CORS, 같은 선택의 중복 생성 방지, 동시 요청 제한과 키 보호',async t=>{
+test('공개 서버의 분량 재요청, CORS, 중복 생성 방지, 동시 요청 제한과 키 보호',async t=>{
     let upstreamCalls=0;
     const upstream=http.createServer(async(req,res)=>{
         let raw='';for await(const chunk of req)raw+=chunk;
@@ -32,7 +33,10 @@ test('공개 서버의 CORS, 같은 선택의 중복 생성 방지, 동시 요�
         assert.equal(body.store,false);
         await delay(100);
         res.writeHead(200,{'Content-Type':'application/json'});
-        res.end(JSON.stringify({output_text:'그루셴카는 식탁 옆의 빈 의자를 당겼다. 나는 카테리나에게 보낼 돈을 따로 접어 두었다.'}));
+        const story=JSON.parse(fs.readFileSync(new URL('../karamazov/dmitri.json',import.meta.url)));
+        const ending=story.original_ending;
+        const choiceEffects=['C1','C2','C3','C4','C5','C6','C7','C8'].map((scene,i)=>({scene,action:story.scenes.find(s=>s.id===scene).options.A.label,paragraph:1+Math.floor(i*3/8),text:ending.slice(Math.floor(i*ending.length/8),Math.floor((i+1)*ending.length/8)).repeat(upstreamCalls===1?3:1)}));
+        res.end(JSON.stringify({output_text:JSON.stringify({choiceEffects})}));
     });
     upstream.listen(0,'127.0.0.1');await once(upstream,'listening');
     const portServer=http.createServer();portServer.listen(0,'127.0.0.1');await once(portServer,'listening');
@@ -57,8 +61,9 @@ test('공개 서버의 CORS, 같은 선택의 중복 생성 방지, 동시 요�
     assert.equal(one.status,200);assert.equal(two.status,200);
     assert.equal(one.headers.get('access-control-allow-origin'),'https://dalejang666.github.io');
     const result=await one.json();assert(result.ending.includes('카테리나'));
-    assert.deepEqual(await two.json(),result);assert.equal(upstreamCalls,1);
-    const cached=await send(dmitri);assert.equal(cached.status,200);assert.equal(upstreamCalls,1);
+    assert.deepEqual(await two.json(),result);assert.equal(upstreamCalls,2);
+    assert(result.ending.length>=380 && result.ending.length<=570);
+    const cached=await send(dmitri);assert.equal(cached.status,200);assert.equal(upstreamCalls,2);
     const local=await fetch(base+'/api/health',{headers:{Origin:'http://localhost:3182'}});
     assert.equal(local.headers.get('access-control-allow-origin'),'http://localhost:3182');
     assert.equal((await fetch(base+'/.env')).status,404);
