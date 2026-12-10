@@ -267,23 +267,26 @@ function uiPageLink(label, x, y, enabled) {
 function uiPageLinkHit(x, y) { return uiOver(x, y, 190, 56); }
 
 // 책 면의 제목 (장식 이미지는 아직 없으므로 위치만)
-function uiPageTitle(str, page, y = page.y + 40, size = 38) {
-    uiTitleFrame(str, page.x + page.w / 2, y + size / 2, size, page.w);
+// 페이지 제목과 그 아래 한 줄 설명: 모든 화면에서 같은 크기·같은 위치로 그린다.
+const TITLE_SIZE = 38, TITLE_FRAME_W = 540, TITLE_FRAME_H = TITLE_SIZE * 3.2;
+const TITLE_Y = 59, SUBTITLE_Y = 124, SUBTITLE_SIZE = 24;   // 면(page) 위쪽에서 잰 거리
+function uiPageTitle(str, page) {
+    uiTitleFrame(str, page.x + page.w / 2, page.y + TITLE_Y);
+}
+function uiPageSubtitle(str, page) {
+    uiText(str, page.x + page.w / 2, page.y + SUBTITLE_Y, SUBTITLE_SIZE, UI_INK, CENTER, TOP, 170);
 }
 
 // ---------- 장식 ----------
-// 제목 장식 테두리: 가운데 글자 칸이 글자 길이에 맞게 늘어나도록 장식 없는 막대 부분 두 곳만 늘린다.
+// 제목 장식 테두리: 크기는 늘 같고, 가운데 글자 칸 너비는 장식 없는 막대 두 곳을 늘려서 맞춘다.
 const FRAME_SRC = {w: 1202, h: 325, inW: 644, midY: 172, stretch: [[345, 395], [806, 856]]};
-function uiTitleFrame(str, cx, cy, size, maxW) {
-    push(); textFont(UI_FONT); textStyle(BOLD);
-    let h, s, total, extra;
-    for (;; size -= 2) {
-        textSize(size);
-        h = size * 3.2; s = h / FRAME_SRC.h;
-        extra = max(0, textWidth(str) + size * 2 - FRAME_SRC.inW * s);
-        total = FRAME_SRC.w * s + extra;
-        if (total <= maxW || size <= 22) break;
-    }
+function uiTitleFrame(str, cx, cy) {
+    let h = TITLE_FRAME_H, s = h / FRAME_SRC.h, total = TITLE_FRAME_W;
+    let extra = max(0, total - FRAME_SRC.w * s);
+    // 글자가 칸보다 길 때만 줄인다 (제목은 짧게 쓰는 것을 원칙으로 한다)
+    let size = TITLE_SIZE, room = FRAME_SRC.inW * s + extra - TITLE_SIZE * 1.2;
+    push(); textFont(UI_FONT); textStyle(BOLD); textSize(size);
+    while (size > 24 && textWidth(str) > room) { size -= 1; textSize(size); }
     pop();
     let img = uiAssets.frame;
     if (img) {

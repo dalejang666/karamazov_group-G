@@ -248,7 +248,7 @@ function createAlyoshaGame() {
     // 13. 네 인물의 공통 게임 화면 (그리는 방법은 sketch.js에 있다)
     function gameScreen() {
         if (isReplaying()) {
-            dialogueReplayScreen(replayPages[replayIndex],replayIndex,replayPages.length,phase==='finished');
+            dialogueReplayScreen(replayPages,replayIndex,phase==='finished');
             return;
         }
         if (phase==='finished') {
@@ -268,9 +268,15 @@ function createAlyoshaGame() {
         }
         let line=paragraphs[page]||'';
         if (frameCount%typingSpeed===0 && gameTypingIndex<line.length) gameTypingIndex++;
-        readingScreen({title:gameTitle, picture:gamePicture, alpha:gameAlpha, portrait:characterData.portrait,
-            text:line.substring(0,gameTypingIndex), done:gameTypingIndex===line.length,
-            hasPrevious:hasPreviousDialogue(), finished:false});
+        // 왼쪽 면을 다 쓰면 클릭 없이 오른쪽 면에 이어서 쓴다.
+        if (page%2===0 && gameTypingIndex===line.length && page<paragraphs.length-1) {
+            page++; gameTypingIndex=0; line=paragraphs[page];
+        }
+        // 진짜 책처럼 왼쪽 면을 다 읽으면 오른쪽 면으로 이어진다.
+        let typed=line.substring(0,gameTypingIndex);
+        readingScreen({title:gameTitle, picture:gamePicture, alpha:gameAlpha,
+            left:page%2 ? paragraphs[page-1] : typed, right:page%2 ? typed : '',
+            done:gameTypingIndex===line.length, hasPrevious:hasPreviousDialogue(), finished:false});
     }
 
     function gameMousePressed() {
@@ -305,7 +311,11 @@ function createAlyoshaGame() {
     function isChoosing() { return phase==='choice'; }
     function previousPages() {
         let records=getReadingHistory();
-        if (phase!=='choice' && phase!=='finished' && gameTypingIndex===(paragraphs[page]||'').length) records.pop();
+        // 지금 펼쳐진 두 면(왼쪽·오른쪽)은 '이전' 대화에서 뺀다.
+        if (phase!=='choice' && phase!=='finished') {
+            let n=page%2+(gameTypingIndex===(paragraphs[page]||'').length ? 1 : 0);
+            records.splice(records.length-n,n);
+        }
         return records;
     }
     function hasPreviousDialogue() {
@@ -313,7 +323,7 @@ function createAlyoshaGame() {
     }
     function previousDialogue() {
         if (isReplaying()) { if (replayIndex>0) replayIndex--; return; }
-        replayPages=previousPages();
+        replayPages=toSpreads(previousPages());
         replayIndex=replayPages.length-1;
     }
     function resumeDialogue() { replayIndex=-1; replayPages=[]; }
@@ -327,9 +337,9 @@ function createAlyoshaGame() {
             if (i===events.length-1 && phase!=='choice' && phase!=='finished') {
                 count=page+(gameTypingIndex===(paragraphs[page]||'').length ? 1 : 0);
             }
-            for (let text of lines.slice(0,count)) {
-                history.push({title:event.title,text:text,image:event.image});
-            }
+            lines.slice(0,count).forEach(function(text,j) {
+                history.push({title:event.title,text:text,image:event.image,side:j%2});
+            });
         }
         return history;
     }
