@@ -181,40 +181,34 @@ function storyScreen() {
     uiTab(TAB_PREV);
     uiTab(TAB_NEXT);
 }
-function relationBox(name,role,cx,y) {
-    noStroke(); fill(52,40,29); rect(cx-88,y,176,role ? 124 : 96,8);
-    uiText(name,cx,y+(role ? 33 : 48),28,UI_WHITE,CENTER,CENTER);
-    if (role) uiText(role,cx,y+92,36,UI_WHITE,CENTER,CENTER);
+function relationBox(name,x,y) {
+    noStroke(); fill(65,52,40); rect(x,y,160,70,8);
+    fill(242,229,206); textSize(26); textAlign(CENTER,CENTER);
+    text(name,x+80,y+35);
 }
-function relationLabel(label,x,y) {
-    noStroke(); fill(246,235,211); rect(x-55,y-30,110,60,8);
-    uiText(label,x,y,36,UI_INK,CENTER,CENTER);
-}
+// 기존 관계도를 오른쪽 면 크기에 맞춰 줄여 그린다.
 function drawRelationship(page) {
     push();
-    let cx=page.x+page.w/2, left=page.x+92, right=page.x+page.w-92, top=page.y+190;
-    stroke(120,98,70); strokeWeight(3);
-    line(cx,top+124,cx,top+160); line(left,top+160,right,top+160);
-    for (let x of [left,cx,right]) line(x,top+160,x,top+220);
+    translate(page.x+10, page.y+180);
+    scale((page.w-20)/640);
+    translate(-610,-200);
+    stroke(120,98,70); strokeWeight(2);
+    line(930,290,930,310); line(730,310,1130,310);
+    line(730,310,730,350); line(930,310,930,350); line(1130,310,1130,350);
     stroke(150,80,50);
-    line(cx-88,top+55,page.x+3,top+55);
-    line(page.x+3,top+55,page.x+3,top+275);
-    line(page.x+3,top+275,left-88,top+275);
+    line(850,255,630,255); line(630,255,630,385); line(630,385,650,385);
     stroke(140,105,50);
-    line(left,top+344,left,top+508); line(left,top+508,cx-88,top+508);
-    line(cx-88,top+508,cx-102,top+498); line(cx-88,top+508,cx-102,top+518);
-    let edge=page.x+page.w-3;
-    line(cx+88,top+55,edge,top+55); line(edge,top+55,edge,top+508);
-    line(edge,top+508,cx+88,top+508);
-    line(cx+88,top+508,cx+102,top+498); line(cx+88,top+508,cx+102,top+518);
-    relationBox('표도르','아버지',cx,top);
-    relationBox('드미트리','장남',left,top+220);
-    relationBox('이반','차남',cx,top+220);
-    relationBox('알료샤','막내',right,top+220);
-    relationBox('그루셴카','',cx,top+460);
-    relationLabel('연적',page.x+100,top+55);
-    relationLabel('구애',left+30,top+410);
-    relationLabel('구애',edge-58,top+410);
+    line(690,420,690,555); line(690,555,850,555);
+    line(850,555,838,548); line(850,555,838,562);
+    line(1010,255,1230,255); line(1230,255,1230,555); line(1230,555,1010,555);
+    line(1010,555,1022,548); line(1010,555,1022,562);
+    relationBox('표도르',850,220); relationBox('드미트리',650,350);
+    relationBox('이반',850,350); relationBox('알료샤',1050,350);
+    relationBox('그루셴카',850,520);
+    noStroke(); fill(UI_INK[0],UI_INK[1],UI_INK[2]); textSize(22); textAlign(CENTER,CENTER);
+    text('아버지',930,205); text('장남',730,440); text('차남',930,440);
+    text('막내',1130,440);
+    text('연적',730,235); text('구애',790,535); text('구애',1190,535);
     pop();
 }
 
