@@ -38,6 +38,8 @@ function createAlyoshaGame() {
     let lastOption = null;
     let replayPages=[];
     let replayIndex=-1;
+    let finishing=false;
+    let historyLimit=null;
 
     // 현재 상태와 조건 비교. 배열 조건도 지원한다.
     function matches(when = {}) {
@@ -105,12 +107,14 @@ function createAlyoshaGame() {
         events.push(event);
         readingPages.set(event,paragraphs);
         // 빈 연결 문단은 자동으로 다음 단계로 넘어간다.
-        if (paragraphs.length===0) finishReading();
+        if (finishing || paragraphs.length===0) finishReading();
     }
 
     // 9. 인물별 시작 함수 (각 플레이 기록은 독립적이다.)
     function startStory() {
         resetChoiceAnimation();
+        cancelEndingRequest();
+        finishing=false; historyLimit=null;
         story=characterData;
         gameState=Object.assign({},story.initial_state);
         choices=[]; events=[]; endingPayload=null; currentScene=null; lastOption=null;
@@ -132,24 +136,54 @@ function createAlyoshaGame() {
         let bridge=story.bridges.find(function(b){return b.id===id;});
         if (!bridge) throw new Error('장면 누락: '+id);
         // 그루셴카 대본에 명시된 고정 사건을 상태에 기록한다.
-        if (story.character==='그루셴카' && id==='B_ROUTE') {
-            gameState.murder=gameState.travel && !gameState.informed;
-            gameState.grigory_injured=gameState.murder;
-        }
-        if (story.character==='그루셴카' && id==='B_AFTER') gameState.rakitin_paid=25;
+        applyBridgeState(id);
         nextScene=resolveNext(bridge.next);
         let lines=readParts(bridge.parts);
-        // 이반의 연결 장면은 그 자체로 결말이다.
         if (story.character==='이반' && nextScene==='END') {
             setEnding(bridge.id,bridge.title,lines,variant(bridge,'image',gamePicture));
         } else {
             readScene('bridge',bridge.title,lines,variant(bridge,'image',gamePicture));
         }
     }
+    function applyBridgeState(id) {
+        if (story.character==='그루셴카' && id==='B_ROUTE') {
+            gameState.murder=gameState.travel && !gameState.informed;
+            gameState.grigory_injured=gameState.murder;
+        }
+        if (story.character==='그루셴카' && id==='B_AFTER') gameState.rakitin_paid=25;
+    }
+    function applyOption(option) {
+        Object.assign(gameState,option.set||{});
+        for (let change of (option.conditional_set||[])) {
+            if (matches(change.when)) Object.assign(gameState,change.set);
+        }
+    }
+    function hasNextChoice(option) {
+        let saved=gameState;
+        gameState=Object.assign({},saved);
+        try {
+            applyOption(option);
+            let id=resolveNext(currentScene.next), seen=new Set();
+            while (id!=='END') {
+                if (story.scenes.some(scene=>scene.id===id)) return true;
+                if (seen.has(id)) throw new Error('순환하는 연결 장면: '+id);
+                seen.add(id);
+                let bridge=story.bridges.find(bridge=>bridge.id===id);
+                if (!bridge) throw new Error('장면 누락: '+id);
+                applyBridgeState(id);
+                id=resolveNext(bridge.next);
+            }
+            return false;
+        } finally {
+            gameState=saved;
+        }
+    }
 
     // 11. A/B 선택 기록 및 상태 변경
     function choose(letter) {
         let option=currentScene.options[letter];
+        let lastChoice=!hasNextChoice(option), choicePicture=gamePicture;
+        if (lastChoice) { finishing=true; historyLimit=events.length; }
         let originalLetter=null;
         for (let key of ['A','B']) {
             let o=currentScene.options[key];
@@ -159,21 +193,19 @@ function createAlyoshaGame() {
         let lines=readParts(option.result);
         let path=variant(option,'image',gamePicture);
         choices.push({scene:currentScene.id,title:currentScene.chapter,
-            question:variant(currentScene,'question'),choice:letter,label:label,
+            question:variant(currentScene,'question'),choice:letter,label:label,effectHint:variant(option,'hint'),
             original:originalLetter===null?null:originalLetter===letter,
             originalLabel:originalLetter===null?null:variant(currentScene.options[originalLetter],'label'),
             result:lines.slice()});
         lastOption=option;
         readScene('result',currentScene.chapter,lines,path);
+        if (lastChoice) gamePicture=choicePicture;
     }
     function finishReading() {
         if (phase==='opening') openScene(story.scenes[0].id);
         else if (phase==='setup') phase='choice';
         else if (phase==='result') {
-            Object.assign(gameState,lastOption.set||{});
-            for (let change of (lastOption.conditional_set||[])) {
-                if (matches(change.when)) Object.assign(gameState,change.set);
-            }
+            applyOption(lastOption);
             openScene(resolveNext(currentScene.next));
         } else if (phase==='bridge') openScene(nextScene);
         else if (phase==='ending') phase='finished';
@@ -243,8 +275,7 @@ function createAlyoshaGame() {
 
     function gameMousePressed() {
         if (isReplaying()) {
-            if (uiTabHit(READ_TABS.resume)) resumeDialogue();
-            else if (readAreaHit()) {
+            if (readAreaHit()) {
                 if (replayIndex<replayPages.length-1) replayIndex++;
                 else resumeDialogue();
             }
@@ -252,10 +283,9 @@ function createAlyoshaGame() {
         }
         if (phase==='finished') {
             let i=finishedMenuIndex();
-            if (i===0) beginEnding();
-            else if (i===1) saveJSON(endingPayload,story.character+'_choices.json');
-            else if (i===2) openReadingHistory();
-            else if (i===3) { screen=2; selectedCharacter=0; }
+            if (i===0) { beginEnding(); requestAIEnding(); }
+            else if (i===1) openReadingHistory();
+            else if (i===2) { cancelEndingRequest(); screen=2; selectedCharacter=0; }
             return;
         }
         if (phase==='choice') {
@@ -290,7 +320,7 @@ function createAlyoshaGame() {
     function isReplaying() { return replayIndex>=0; }
     function getReadingHistory() {
         let history=[];
-        for (let i=0; i<events.length; i++) {
+        for (let i=0; i<(historyLimit===null ? events.length : historyLimit); i++) {
             let event=events[i];
             let lines=readingPages.get(event) || paginate(event.paragraphs);
             let count=lines.length;

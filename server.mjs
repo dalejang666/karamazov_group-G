@@ -14,6 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { replayEndingRequest } from './ending-replay.mjs';
+import { parseEndingResponse } from './ending-response.mjs';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 
@@ -151,20 +152,33 @@ async function callGemini(model, prompt) {
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // 실패 종류에 따라 같은 모델로 한 번 더 시도하거나, 예비 모델로 넘어가거나, 바로 멈춘다.
-async function generateEnding(prompt) {
+async function generateEnding(prompt, lengthTarget, choices) {
     let lastError = null;
+    const scenes=choices.map(choice=>choice.scene);
+    let nextPrompt=prompt;
     for (const model of MODELS) {
-        for (let attempt = 1; attempt <= 2; attempt++) {
+        for (let attempt = 1; attempt <= 3; attempt++) {
             try {
-                const text = await callGemini(model, prompt);
+                const raw = await callGemini(model, nextPrompt);
+                let text;
+                try { text=parseEndingResponse(raw,scenes); }
+                catch (error) {
+                    nextPrompt=prompt+'\n\n직전 응답 검토 결과: '+error.message+' choiceEffects 배열에는 '+scenes.join(', ')+' 각각의 scene과 paragraph, text가 반드시 있어야 한다. 각 선택의 고유한 후속 결과 문장이 담긴 JSON을 다시 작성하라.';
+                    throw new GeminiError('coverage',0,error.message);
+                }
+                if (text.length<lengthTarget.min || text.length>lengthTarget.max) {
+                    const adjustment=text.length<lengthTarget.min ? '후속 행동과 관계 변화를 구체화하여 분량을 늘려라.' : '과거 사건 요약과 군더더기를 덜어 분량을 줄여라.';
+                    nextPrompt=prompt+'\n\n직전 응답은 '+text.length+'자로 분량 조건에 맞지 않았다. '+adjustment+' 아래 직전 JSON의 scene과 paragraph는 유지하고 각 text만 '+lengthTarget.perChoice+'자 안팎으로 다시 써라. 마지막 항목에는 확정 결말의 최종 사건까지 넣어라. 모든 선택의 영향을 유지하면서 전체 '+lengthTarget.target+'자 안팎으로 맞춰라. 아래 JSON은 수정할 자료다.\n'+raw;
+                    throw new GeminiError('length',0,'결말 분량 '+text.length+'자');
+                }
                 return { text, model };
             } catch (error) {
                 lastError = error;
                 console.warn('  ! ' + model + ' ' + attempt + '번째 시도 실패: ' + error.kind + ' ' + (error.status || '') + ' ' + error.message);
                 if (error.kind === 'bad_key') throw error;                  // 키 문제는 다른 모델로도 안 된다
-                const retrySame = attempt === 1 && ['quota', 'busy', 'network', 'empty'].includes(error.kind);
+                const retrySame = attempt < 3 && ['quota', 'busy', 'network', 'empty', 'length', 'coverage'].includes(error.kind);
                 if (!retrySame) break;                                       // 시간 초과·모델 없음 등은 예비 모델로
-                await wait(error.kind === 'quota' ? 3000 : 1500);
+                if (!['length','coverage'].includes(error.kind)) await wait(error.kind === 'quota' ? 3000 : 1500);
             }
         }
     }
@@ -182,6 +196,8 @@ function userError(error) {
         network: [502, '서버가 인터넷으로 Gemini에 연결하지 못했습니다. 인터넷 연결을 확인하세요.'],
         no_model: [502, '설정한 Gemini 모델을 찾지 못했습니다. .env의 GEMINI_MODEL을 확인하세요.'],
         empty: [502, 'Gemini가 빈 결말을 보냈습니다. 다시 시도하세요.'],
+        length: [502, '결말 분량을 맞추지 못했습니다. 다시 시도하세요.'],
+        coverage: [502, '선택 결과를 모두 반영한 결말을 완성하지 못했습니다. 다시 시도하세요.'],
         failed: [502, 'Gemini가 결말 생성을 끝내지 못했습니다. 다시 시도하세요.'],
         bad_request: [502, 'Gemini가 요청을 거절했습니다. 서버 터미널의 오류 내용을 확인하세요.'],
     };
@@ -251,7 +267,7 @@ async function handleEnding(req, res) {
         return sendJSON(res, info.status, { ok: false, code: info.code, error: info.message }, cors);
     }
 
-    const { payload, prompt } = request;
+    const { payload, prompt, lengthTarget } = request;
     const cacheKey = JSON.stringify([payload.character, payload.choices.map(choice => [choice.scene, choice.choice])]);
     const cached = endingCache.get(cacheKey);
     if (cached && cached.expires > Date.now()) return sendJSON(res, 200, { ok: true, ending: cached.text, model: cached.model }, cors);
@@ -265,7 +281,7 @@ async function handleEnding(req, res) {
         let task = pendingEndings.get(cacheKey);
         if (!task) {
             hourlyRequests++;
-            task = generateEnding(prompt);
+            task = generateEnding(prompt, lengthTarget, payload.choices);
             pendingEndings.set(cacheKey, task);
             task.then(result => {
                 if (endingCache.size >= 100) endingCache.delete(endingCache.keys().next().value);
