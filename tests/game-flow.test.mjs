@@ -99,10 +99,12 @@ test('저장과 대본 미리보기 메뉴를 없애고 모든 작은 선택을 
     assert(!request.prompt.includes('1500~2000'));
 });
 
-test('관계도 이름과 관계 표시는 축소된 옛 배치보다 큰 글씨로 그린다',()=>{
+test('관계도의 관계 설명은 24픽셀 이상이고 인물 이름보다 크게 표시한다',()=>{
     const h=harness(),labels=[];
     h.context.uiText=(text,x,y,size)=>labels.push({text,size});
     h.run('drawRelationship(BOOK.R)');
-    for(const text of ['표도르','드미트리','이반','알료샤','그루셴카'])assert(labels.some(x=>x.text===text && x.size>=30));
-    for(const text of ['아버지','장남','차남','막내','연적','구애'])assert(labels.some(x=>x.text===text && x.size>=25));
+    const nameLabels=labels.filter(x=>['표도르','드미트리','이반','알료샤','그루셴카'].includes(x.text));
+    assert.equal(nameLabels.length,5);
+    for(const label of nameLabels)assert(label.size>=27 && label.size<=29);
+    for(const text of ['아버지','장남','차남','막내','연적','구애'])assert(labels.some(x=>x.text===text && x.size*2/3>=24 && nameLabels.every(name=>name.size<x.size)));
 });
