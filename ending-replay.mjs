@@ -11,6 +11,8 @@ const stories = Object.fromEntries(Object.values(names).map(name => [name + '.js
 const scripts = ['ui', ...Object.values(names), 'sketch'].map(name => new vm.Script(fs.readFileSync(path.join(directory, name + '.js'), 'utf8'), { filename: name + '.js' }));
 const replay = new vm.Script(`
     loadUIAssets=function(){};
+    // 서버는 화면을 그리지 않는다. 원문 문단으로만 진행해 글꼴 배치 계산을 생략한다.
+    uiPaginateParagraphs=function(lines){return lines.filter(Boolean);};
     preload();
     readingScreen=function(){};
     choiceScreen=function(){serverAtChoice=true;};
