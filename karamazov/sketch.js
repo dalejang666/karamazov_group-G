@@ -62,6 +62,8 @@ let totalPictures = 0;
 let pictureProgress = 0;
 let loadingCompleteFrames = 0;
 let failedPictures = [];
+let loadingReturnScreen = null;
+const LOADING_START = {label:'시작하기', side:'R', y:893};
 
 function picturesLoading() {
     return loadingPictures>0 || (totalPictures>0 && loadingCompleteFrames<15);
@@ -116,10 +118,13 @@ function draw() {
     cursor(ARROW);
     push();
     scale(UI_SCALE);
-    if (picturesLoading()) {
-        uiText('불러오는 중… ' + pictureProgress + '%', 960, 540, 36, UI_WHITE, CENTER, CENTER);
-        if (pictureProgress===100) loadingCompleteFrames++;
+    if (totalPictures>0) {
         pictureProgress=floor((totalPictures-loadingPictures)/totalPictures*100);
+        if (loadingPictures===0) loadingCompleteFrames++;
+    }
+    if (screen===11 || (picturesLoading() && screen!==0)) {
+        if (screen!==11) { loadingReturnScreen=screen; screen=11; }
+        loadingBookScreen();
         pop();
         return;
     }
@@ -162,14 +167,26 @@ function mainScreen() {
     hoverOutline(...START_BOOK);
     uiText('책을 눌러 시작하기',950,1055,26,[242,229,206],CENTER,CENTER);
 }
+function loadingBookScreen() {
+    uiBook();
+    let L=BOOK.L, R=BOOK.R, ready=!picturesLoading();
+    // 원작 첫머리의 요한복음 12:24. 러시아어 원문을 직접 옮겼다.
+    let quote='진실로, 진실로 너희에게 말한다.\n\n밀알 하나가 땅에 떨어져 죽지 않으면\n그대로 하나로 남지만,\n죽으면 많은 열매를 맺는다.';
+    uiText(quote,L.x+L.w/2,L.y+250,28,UI_INK,CENTER,TOP);
+    uiText('요한복음 12장 24절',L.x+L.w/2,L.y+520,23,UI_INK,CENTER,TOP);
+    uiText(ready ? '준비 완료' : '불러오는 중…',R.x+R.w/2,R.y+275,32,UI_INK,CENTER,TOP);
+    uiText(pictureProgress+'%',R.x+R.w/2,R.y+350,50,UI_INK,CENTER,TOP);
+    uiTab(LOADING_START,ready);
+}
 function bookOpeningScreen() {
     let elapsed = millis()-bookOpening;
     let t = Math.min(1, Math.max(0, (elapsed-180)/1270));
     if (t === 1) {
         bookOpening = null;
-        screen = 1;
+        loadingReturnScreen = 1;
+        screen = 11;
         typingIndex = 0;
-        storyScreen();
+        loadingBookScreen();
         return;
     }
     let p = t*t*(3-2*t), angle = Math.PI*p;
@@ -546,7 +563,16 @@ function dialogueReplayScreen(spreads,index,finished) {
 }
 
 function mousePressed() {
-    if (picturesLoading() || bookOpening !== null) return;
+    if (bookOpening !== null) return;
+    if (screen===11) {
+        if (!picturesLoading() && uiTabHit(LOADING_START)) {
+            playClick();
+            screen=loadingReturnScreen;
+            loadingReturnScreen=null;
+        }
+        return;
+    }
+    if (picturesLoading() && screen!==0) return;
     if (clickTargets.some(function(a) { return hit(a.x,a.y,a.w,a.h); })) playClick();
     if (showPauseTab() && uiTabHit(TAB_PAUSE)) { togglePause(); return; }
     if (screen===0) {

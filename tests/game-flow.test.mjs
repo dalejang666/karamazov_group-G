@@ -161,13 +161,14 @@ test('다른 인물의 이미지 묶음을 새로 받으면 진행률을 다시 
     complete({});assert.equal(h.run('loadingPictures'),0);
 });
 
-test('표지를 클릭하면 책을 펼친 뒤 이야기를 시작하며 연속 클릭은 진행을 건너뛰지 않는다',()=>{
+test('표지를 펼치면 구절 화면에서 기다리고 시작하기를 눌러야 이야기로 간다',()=>{
     const h=harness(),leaves=[],images=[];
     h.context.hit=()=>true;
     h.context.ellipse=()=>{};
     h.context.openingLeaf=(...args)=>leaves.push(args);
     h.context.image=(...args)=>images.push(args);
     h.context.storyScreen=()=>{};
+    h.context.loadingBookScreen=()=>{};
     h.run('startCover={width:1672,height:941};uiAssets.book={width:1112,height:776};screen=0;');
     h.state.clock=0;h.run('mousePressed();');
     assert.equal(h.run('bookOpening'),0);
@@ -184,10 +185,39 @@ test('표지를 클릭하면 책을 펼친 뒤 이야기를 시작하며 연속 
     assert.equal(leaves.at(-1)[0],h.run('uiAssets.book'));
     h.state.clock=1450;h.run('bookOpeningScreen();');
     assert.equal(h.run('bookOpening'),null);
-    assert.equal(h.run('screen'),1);
+    assert.equal(h.run('screen'),11);
+    assert.equal(h.run('loadingReturnScreen'),1);
     assert.equal(h.run('typingIndex'),0);
+    h.context.uiTabHit=()=>true;
+    h.run('mousePressed();');
+    assert.equal(h.run('screen'),1);
+    assert.equal(h.run('loadingReturnScreen'),null);
     h.run('screen=0;mousePressed();');
     assert.equal(h.run('bookOpening'),1450);
+});
+
+test('인물 장면 로딩이 끝나도 구절 화면을 유지하고 시작 버튼으로 원래 화면에 들어간다',()=>{
+    const h=harness();
+    h.context.background=()=>{};h.context.scale=()=>{};
+    h.context.loadingBookScreen=()=>{};
+    h.context.uiTabHit=()=>true;
+    h.run('screen=3;selectedCharacter=2;loadingPictures=2;totalPictures=4;draw();mousePressed();');
+    assert.equal(h.run('screen'),11);
+    assert.equal(h.run('loadingReturnScreen'),3);
+    assert.equal(h.run('pictureProgress'),50);
+    h.run('loadingPictures=0;loadingCompleteFrames=15;draw();');
+    assert.equal(h.run('screen'),11);
+    assert.equal(h.run('pictureProgress'),100);
+    h.run('mousePressed();');
+    assert.equal(h.run('screen'),3);
+    assert.equal(h.run('selectedCharacter'),2);
+});
+
+test('로딩 중에도 표지에서 책을 펼쳐 구절을 읽을 수 있다',()=>{
+    const h=harness();h.context.hit=()=>true;
+    h.run('screen=0;loadingPictures=4;totalPictures=4;mousePressed();');
+    assert.equal(h.run('bookOpening'),1000);
+    assert.equal(h.run('screen'),0);
 });
 
 test('새 페이지 나눔에서도 이전 대화는 앞의 두 면을 보여주고 현재 두 면으로 돌아온다',()=>{
