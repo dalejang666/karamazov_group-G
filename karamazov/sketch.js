@@ -14,7 +14,7 @@ let clickTargets = [];
 let storyText = "러시아의 한 지방 도시.\n" +
     "이곳에 카라마조프가의 세 형제가 모였다.\n\n" +
     "장남 드미트리는 아버지 표도르와 재산으로 다투고,\n" +
-    "그루셴카를 두고도 아버지와 경쟁한다.\n\n" +
+    "그루셴카라는 여자를 두고도 아버지와 경쟁한다.\n\n" +
     "둘째 이반은 대학을 나와 신문에 글을 쓴다.\n" +
     "죄 없는 아이들의 고통을 보며,\n" +
     "그런 희생을 요구하는 신의 질서에 반발한다.\n\n" +
@@ -155,10 +155,60 @@ function playClick() {
 }
 // 4. 메인 화면: 책상 위 표지 그림. 책을 누르면 시작한다.
 const START_BOOK = [604,28,690,999];
+let bookOpening = null;
 function mainScreen() {
+    if (bookOpening !== null) { bookOpeningScreen(); return; }
     image(startCover,0,0,1920,1080);
     hoverOutline(...START_BOOK);
     uiText('책을 눌러 시작하기',950,1055,26,[242,229,206],CENTER,CENTER);
+}
+function bookOpeningScreen() {
+    let t = Math.min(1, Math.max(0, (millis()-bookOpening)/1450));
+    if (t === 1) {
+        bookOpening = null;
+        screen = 1;
+        typingIndex = 0;
+        storyScreen();
+        return;
+    }
+    let p = t*t*(3-2*t), angle = Math.PI*p;
+    let spine = 604+(960-604)*p, y = 28+(BOOK.y-28)*p;
+    let w = 690+(BOOK.w/2-690)*p, h = 999+(BOOK.h-999)*p;
+    let edge = spine+w*Math.cos(angle), lift = 58*Math.sin(angle);
+    push();
+    tint(255,255*Math.max(0,1-t/0.45));
+    image(startCover,0,0,1920,1080);
+    noTint();
+    fill(0,0,0,60);
+    ellipse(spine,y+h+8,w*1.9,38);
+    image(uiAssets.book,spine,y,w,h,uiAssets.book.width/2,0,uiAssets.book.width/2,uiAssets.book.height);
+    if (p < 0.5) {
+        let sx = startCover.width/1920, sy = startCover.height/1080;
+        openingLeaf(startCover,[604*sx,28*sy,690*sx,999*sy],spine,y,h,edge,y-lift,h+2*lift,0.45*Math.sin(angle));
+    } else {
+        openingLeaf(uiAssets.book,[0,0,uiAssets.book.width/2,uiAssets.book.height],edge,y-lift,h+2*lift,spine,y,h,0.35*Math.sin(angle));
+    }
+    pop();
+}
+function openingLeaf(picture, source, x0, y0, h0, x1, y1, h1, shade) {
+    let ctx = drawingContext, strips = 80;
+    for (let i=0; i<strips; i++) {
+        let u=i/strips, v=(i+1)/strips;
+        let x=x0+(x1-x0)*u, y=y0+(y1-y0)*u;
+        let nextX=x0+(x1-x0)*v, nextY=y0+(y1-y0)*v;
+        if (Math.abs(nextX-x)<0.001) continue;
+        ctx.save();
+        ctx.transform(nextX-x,nextY-y,0,h0+(h1-h0)*u,x,y);
+        ctx.drawImage(picture.canvas,source[0]+source[2]*u,source[1],source[2]/strips,source[3],0,0,1.12,1);
+        ctx.restore();
+    }
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(x0,y0); ctx.lineTo(x1,y1);
+    ctx.lineTo(x1,y1+h1); ctx.lineTo(x0,y0+h0); ctx.closePath();
+    ctx.fillStyle='rgba(0,0,0,'+shade+')';
+    ctx.fill();
+    ctx.restore();
 }
 
 // 공통 북마크 위치 (책 가장자리에 붙는다)
@@ -493,11 +543,11 @@ function dialogueReplayScreen(spreads,index,finished) {
 }
 
 function mousePressed() {
-    if (picturesLoading()) return;
+    if (picturesLoading() || bookOpening !== null) return;
     if (clickTargets.some(function(a) { return hit(a.x,a.y,a.w,a.h); })) playClick();
     if (showPauseTab() && uiTabHit(TAB_PAUSE)) { togglePause(); return; }
     if (screen===0) {
-        if (hit(...START_BOOK)) { screen=1; typingIndex=0; }
+        if (hit(...START_BOOK)) { bookOpening=millis(); }
     } else if (screen===1) {
         if (uiTabHit(TAB_PREV)) screen=0;
         else if (uiTabHit(TAB_NEXT)) { screen=2; selectedCharacter=0; }

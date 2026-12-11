@@ -160,3 +160,27 @@ test('다른 인물의 이미지 묶음을 새로 받으면 진행률을 다시 
     assert.equal(h.run('loadingPictures'),1);
     complete({});assert.equal(h.run('loadingPictures'),0);
 });
+
+test('표지를 클릭하면 책을 펼친 뒤 이야기를 시작하며 연속 클릭은 진행을 건너뛰지 않는다',()=>{
+    const h=harness(),leaves=[];
+    h.context.hit=()=>true;
+    h.context.ellipse=()=>{};
+    h.context.openingLeaf=(...args)=>leaves.push(args);
+    h.context.storyScreen=()=>{};
+    h.run('startCover={width:1672,height:941};uiAssets.book={width:1112,height:776};screen=0;');
+    h.state.clock=0;h.run('mousePressed();');
+    assert.equal(h.run('bookOpening'),0);
+    assert.equal(h.run('screen'),0);
+    h.state.clock=400;h.run('mousePressed();bookOpeningScreen();');
+    assert.equal(h.run('bookOpening'),0);
+    assert.equal(h.run('screen'),0);
+    assert.equal(leaves.at(-1)[0],h.run('startCover'));
+    h.state.clock=1100;h.run('bookOpeningScreen();');
+    assert.equal(leaves.at(-1)[0],h.run('uiAssets.book'));
+    h.state.clock=1450;h.run('bookOpeningScreen();');
+    assert.equal(h.run('bookOpening'),null);
+    assert.equal(h.run('screen'),1);
+    assert.equal(h.run('typingIndex'),0);
+    h.run('screen=0;mousePressed();');
+    assert.equal(h.run('bookOpening'),1450);
+});
