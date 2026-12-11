@@ -163,7 +163,8 @@ function mainScreen() {
     uiText('책을 눌러 시작하기',950,1055,26,[242,229,206],CENTER,CENTER);
 }
 function bookOpeningScreen() {
-    let t = Math.min(1, Math.max(0, (millis()-bookOpening)/1450));
+    let elapsed = millis()-bookOpening;
+    let t = Math.min(1, Math.max(0, (elapsed-180)/1270));
     if (t === 1) {
         bookOpening = null;
         screen = 1;
@@ -176,9 +177,11 @@ function bookOpeningScreen() {
     let w = 690+(BOOK.w/2-690)*p, h = 999+(BOOK.h-999)*p;
     let edge = spine+w*Math.cos(angle), lift = 58*Math.sin(angle);
     push();
-    tint(255,255*Math.max(0,1-t/0.45));
-    image(startCover,0,0,1920,1080);
-    noTint();
+    if (elapsed < 180) {
+        tint(255,255*Math.max(0,1-elapsed/180));
+        image(startCover,0,0,1920,1080);
+        noTint();
+    }
     fill(0,0,0,60);
     ellipse(spine,y+h+8,w*1.9,38);
     image(uiAssets.book,spine,y,w,h,uiAssets.book.width/2,0,uiAssets.book.width/2,uiAssets.book.height);
