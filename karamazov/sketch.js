@@ -114,7 +114,7 @@ function draw() {
     push();
     scale(UI_SCALE);
     if (picturesLoading()) {
-        uiText('장면 사진 불러오는 중… ' + pictureProgress + '%', 960, 540, 36, UI_WHITE, CENTER, CENTER);
+        uiText('불러오는 중… ' + pictureProgress + '%', 960, 540, 36, UI_WHITE, CENTER, CENTER);
         if (pictureProgress===100) loadingCompleteFrames++;
         pictureProgress=floor((totalPictures-loadingPictures)/totalPictures*100);
         pop();
