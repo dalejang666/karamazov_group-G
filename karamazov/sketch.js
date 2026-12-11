@@ -122,9 +122,14 @@ function draw() {
         pictureProgress=floor((totalPictures-loadingPictures)/totalPictures*100);
         if (loadingPictures===0) loadingCompleteFrames++;
     }
-    if (screen===11 || (picturesLoading() && screen!==0)) {
+    if (screen===11 || (picturesLoading() && screen===3 && selectedCharacter>0)) {
         if (screen!==11) { loadingReturnScreen=screen; screen=11; }
         loadingBookScreen();
+        pop();
+        return;
+    }
+    if (picturesLoading() && screen!==0) {
+        uiText('불러오는 중… '+pictureProgress+'%',960,540,36,UI_WHITE,CENTER,CENTER);
         pop();
         return;
     }
@@ -183,10 +188,9 @@ function bookOpeningScreen() {
     let t = Math.min(1, Math.max(0, (elapsed-180)/1270));
     if (t === 1) {
         bookOpening = null;
-        loadingReturnScreen = 1;
-        screen = 11;
+        screen = 1;
         typingIndex = 0;
-        loadingBookScreen();
+        storyScreen();
         return;
     }
     let p = t*t*(3-2*t), angle = Math.PI*p;

@@ -161,7 +161,7 @@ test('다른 인물의 이미지 묶음을 새로 받으면 진행률을 다시 
     complete({});assert.equal(h.run('loadingPictures'),0);
 });
 
-test('표지를 펼치면 구절 화면에서 기다리고 시작하기를 눌러야 이야기로 간다',()=>{
+test('첫 표지를 펼치면 성경 구절이나 시작 버튼을 거치지 않고 이야기로 간다',()=>{
     const h=harness(),leaves=[],images=[];
     h.context.hit=()=>true;
     h.context.ellipse=()=>{};
@@ -185,13 +185,9 @@ test('표지를 펼치면 구절 화면에서 기다리고 시작하기를 눌�
     assert.equal(leaves.at(-1)[0],h.run('uiAssets.book'));
     h.state.clock=1450;h.run('bookOpeningScreen();');
     assert.equal(h.run('bookOpening'),null);
-    assert.equal(h.run('screen'),11);
-    assert.equal(h.run('loadingReturnScreen'),1);
-    assert.equal(h.run('typingIndex'),0);
-    h.context.uiTabHit=()=>true;
-    h.run('mousePressed();');
     assert.equal(h.run('screen'),1);
     assert.equal(h.run('loadingReturnScreen'),null);
+    assert.equal(h.run('typingIndex'),0);
     h.run('screen=0;mousePressed();');
     assert.equal(h.run('bookOpening'),1450);
 });
@@ -213,11 +209,22 @@ test('인물 장면 로딩이 끝나도 구절 화면을 유지하고 시작 버
     assert.equal(h.run('selectedCharacter'),2);
 });
 
-test('로딩 중에도 표지에서 책을 펼쳐 구절을 읽을 수 있다',()=>{
+test('초상화가 로딩 중이어도 첫 표지는 펼칠 수 있다',()=>{
     const h=harness();h.context.hit=()=>true;
     h.run('screen=0;loadingPictures=4;totalPictures=4;mousePressed();');
     assert.equal(h.run('bookOpening'),1000);
     assert.equal(h.run('screen'),0);
+});
+
+test('캐릭터를 고르기 전의 로딩에는 성경 구절과 시작 버튼을 표시하지 않는다',()=>{
+    const h=harness();h.context.background=()=>{};h.context.scale=()=>{};
+    let epigraphs=0;h.context.loadingBookScreen=()=>epigraphs++;
+    h.run('loadingPictures=2;totalPictures=4;screen=1;draw();');
+    assert.equal(h.run('screen'),1);
+    h.run('screen=2;draw();');
+    assert.equal(h.run('screen'),2);
+    assert.equal(h.run('loadingReturnScreen'),null);
+    assert.equal(epigraphs,0);
 });
 
 test('새 페이지 나눔에서도 이전 대화는 앞의 두 면을 보여주고 현재 두 면으로 돌아온다',()=>{
