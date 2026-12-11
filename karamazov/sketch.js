@@ -68,8 +68,14 @@ function picturesLoading() {
 }
 
 function loadStoryPictures(paths) {
-    for (let path of paths) {
-        if (Object.prototype.hasOwnProperty.call(pictures, path)) continue;
+    let pending=paths.filter(path=>!Object.prototype.hasOwnProperty.call(pictures,path));
+    if (!pending.length) return;
+    if (loadingPictures===0) {
+        totalPictures=0;
+        pictureProgress=0;
+        loadingCompleteFrames=0;
+    }
+    for (let path of pending) {
         pictures[path] = null;
         loadingPictures++;
         totalPictures++;
@@ -91,10 +97,7 @@ function setup() {
         clickSound.setVolume(0.22);
         clickSound.playMode('restart');
     }, function() { clickSound = null; });
-    loadDmitriPictures();
-    loadIvanPictures();
-    loadAlyoshaPictures();
-    loadGrushenkaPictures();
+    loadStoryPictures([0,1,2,3].map(characterPortrait));
 }
 
 function characterPortrait(index) {
@@ -243,6 +246,17 @@ function characterScreen() {
 function setCharacterDetail() {
     detailTypingIndex = 0;
     photoAlpha = 0;
+    activeGame().loadPictures();
+}
+function characterDetailLayout(info, page) {
+    let width=page.w-40;
+    let introHeight=uiTextHeight(info.intro,width,23);
+    let relationHeight=uiTextHeight(info.relation,width,21);
+    let startHeight=uiTextHeight(info.start,width,21);
+    let gaps=95+introHeight+30+55+relationHeight+25+55+startHeight>page.h-10 ? [18,40,18,40] : [30,55,25,55];
+    let introY=page.y+95, relationY=introY+introHeight+gaps[0];
+    let relationTextY=relationY+gaps[1], startY=relationTextY+relationHeight+gaps[2];
+    return {introY,relationY,relationTextY,startY,startTextY:startY+gaps[3]};
 }
 function characterDetailScreen() {
     let info = characterInfo[selectedCharacter-1];
@@ -256,16 +270,14 @@ function characterDetailScreen() {
     uiCorners(L.x, L.y+175, L.w, 330);
     uiText(hasFullName ? info.role+' / '+info.theme : info.theme, L.x+L.w/2, L.y+530, 26, UI_INK, CENTER, TOP);
     if (frameCount % typingSpeed === 0 && detailTypingIndex < info.intro.length) detailTypingIndex++;
-    let w = R.w-40, x = R.x+20;
+    let w = R.w-40, x = R.x+20, layout=characterDetailLayout(info,R);
     uiText('캐릭터 설명', x, R.y+40, 32, UI_INK);
-    uiTextBox(info.intro.substring(0,detailTypingIndex), x, R.y+95, w, 600, 23, UI_INK);
+    uiTextBox(info.intro.substring(0,detailTypingIndex), x, layout.introY, w, 600, 23, UI_INK);
     if (detailTypingIndex === info.intro.length) {
-        let y = R.y+95+uiTextHeight(info.intro, w, 23)+30;
-        uiText('주요 관계', x, y, 32, UI_INK);
-        uiTextBox(info.relation, x, y+55, w, 400, 21, UI_INK);
-        y += 55+uiTextHeight(info.relation, w, 21)+25;
-        uiText('이야기의 시작', x, y, 32, UI_INK);
-        uiTextBox(info.start, x, y+55, w, 140, 21, UI_INK);
+        uiText('주요 관계', x, layout.relationY, 32, UI_INK);
+        uiTextBox(info.relation, x, layout.relationTextY, w, 400, 21, UI_INK);
+        uiText('이야기의 시작', x, layout.startY, 32, UI_INK);
+        uiTextBox(info.start, x, layout.startTextY, w, 140, 21, UI_INK);
     }
     uiTab(TAB_PREV);
     uiTab(TAB_NEXT, detailTypingIndex===info.intro.length);
@@ -558,8 +570,10 @@ function togglePause() {
     else if (selectedCharacter>0 && [4,6,7,8,9,10].includes(screen)) {
         // 일시정지 메뉴에서 연 목록(선택 기록·대화 목록)에서 다시 일시정지하면
         // 원래 게임 화면을 그대로 기억한다. (덮어쓰면 목록 ↔ 일시정지만 오가게 된다)
-        if (!listOpenedFromPause()) pauseReturnScreen=screen;
-        pauseStartedAt=millis();
+        if (!listOpenedFromPause()) {
+            pauseReturnScreen=screen;
+            pauseStartedAt=millis();
+        }
         screen=5;
     }
 }

@@ -112,3 +112,51 @@ test('관계도는 기존 배치에서 이름과 관계 설명 글씨만 소폭 
     for(const text of ['아버지','장남','차남','막내','연적','구애'])assert(labels.some(x=>x.text===text && x.size>16 && x.size<=23));
     assert.equal(h.run('typeof relationLabel'),'undefined');
 });
+
+test('일시정지에서 목록을 여러 번 오가도 멈춘 시간 전체를 애니메이션에 반영한다',()=>{
+    const h=harness();
+    h.run('selectedCharacter=1;screen=4;choiceRise={start:800};choiceFall={start:850};choiceWriting={doneAt:900};');
+    h.state.clock=1000;h.run('togglePause();openChoiceHistory(5);');
+    h.state.clock=6000;h.run('togglePause();');
+    h.state.clock=7000;h.run('togglePause();');
+    assert.equal(h.run('screen'),4);
+    assert.equal(h.run('choiceRise.start'),6800);
+    assert.equal(h.run('choiceFall.start'),6850);
+    assert.equal(h.run('choiceWriting.doneAt'),6900);
+});
+
+test('자세한 드미트리 소개의 마지막 문장까지 종이 영역 안에 배치한다',()=>{
+    const h=harness(),boxes=[];
+    h.context.uiTextHeight=(text,width,size)=>size===23 ? 207 : text.startsWith('표도르 :') ? 315 : 63;
+    h.context.uiTextBox=(text,x,y,width,height,size)=>boxes.push({text,y,bottom:y+h.context.uiTextHeight(text,width,size)});
+    h.context.uiTab=()=>{};
+    h.run('selectedCharacter=1;detailTypingIndex=characterInfo[0].intro.length;characterDetailScreen();');
+    const start=boxes.find(box=>box.text===h.run('characterInfo[0].start'));
+    assert(start.bottom<=h.run('BOOK.R.y+BOOK.R.h-10'));
+});
+
+test('시작할 때는 초상화만 받고 선택한 인물의 장면을 나중에 중복 없이 불러온다',()=>{
+    const h=harness(),requested=[];
+    h.context.createCanvas=()=>{};h.context.loadSound=()=>null;
+    h.context.loadImage=(path,done)=>{requested.push(path);if(done)done({});return {};};
+    h.run('setup();');
+    assert.equal(requested.length,4);
+    for(let i=0;i<4;i++)assert(requested.includes(h.run('characterPortrait('+i+')')));
+    h.run('selectedCharacter=4;setCharacterDetail();');
+    assert(requested.some(path=>path.includes('/grushenka/')));
+    assert(!requested.some(path=>path.includes('/ivan/')&&!path.includes('00_')));
+    assert(!requested.some(path=>path.includes('/alyosha/')&&!path.includes('00_')));
+    const count=requested.length;
+    h.run('setCharacterDetail();');assert.equal(requested.length,count);
+});
+
+test('다른 인물의 이미지 묶음을 새로 받으면 진행률을 다시 계산한다',()=>{
+    const h=harness();let complete;
+    h.context.loadImage=(path,done)=>{complete=done;return {};};
+    h.run('pictureProgress=100;loadingCompleteFrames=15;totalPictures=4;loadStoryPictures(["assets/test-batch.png"]);');
+    assert.equal(h.run('pictureProgress'),0);
+    assert.equal(h.run('loadingCompleteFrames'),0);
+    assert.equal(h.run('totalPictures'),1);
+    assert.equal(h.run('loadingPictures'),1);
+    complete({});assert.equal(h.run('loadingPictures'),0);
+});
