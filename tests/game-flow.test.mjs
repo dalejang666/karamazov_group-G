@@ -162,19 +162,24 @@ test('다른 인물의 이미지 묶음을 새로 받으면 진행률을 다시 
 });
 
 test('표지를 클릭하면 책을 펼친 뒤 이야기를 시작하며 연속 클릭은 진행을 건너뛰지 않는다',()=>{
-    const h=harness(),leaves=[];
+    const h=harness(),leaves=[],images=[];
     h.context.hit=()=>true;
     h.context.ellipse=()=>{};
     h.context.openingLeaf=(...args)=>leaves.push(args);
+    h.context.image=(...args)=>images.push(args);
     h.context.storyScreen=()=>{};
     h.run('startCover={width:1672,height:941};uiAssets.book={width:1112,height:776};screen=0;');
     h.state.clock=0;h.run('mousePressed();');
     assert.equal(h.run('bookOpening'),0);
     assert.equal(h.run('screen'),0);
+    h.state.clock=100;h.run('bookOpeningScreen();');
+    assert.equal(leaves.at(-1)[2],604,'배경이 사라지는 동안 표지는 움직이지 않는다');
+    images.length=0;
     h.state.clock=400;h.run('mousePressed();bookOpeningScreen();');
     assert.equal(h.run('bookOpening'),0);
     assert.equal(h.run('screen'),0);
     assert.equal(leaves.at(-1)[0],h.run('startCover'));
+    assert(!images.some(args=>args[0]===h.run('startCover')),'표지가 움직일 때 원래 닫힌 책 배경은 그리지 않는다');
     h.state.clock=1100;h.run('bookOpeningScreen();');
     assert.equal(leaves.at(-1)[0],h.run('uiAssets.book'));
     h.state.clock=1450;h.run('bookOpeningScreen();');
