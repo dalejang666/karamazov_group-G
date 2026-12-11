@@ -87,13 +87,60 @@ function uiPaginate(lines, width, size, maxLines, keepBlank = false) {
     }
     return pages.length ? pages : [''];
 }
-// 문단마다 새 장으로 시작한다. (이야기 진행용)
+// 장면 안에서 문장 끝과 문단 경계를 우선해 나누고 짧은 꼬리를 줄인다.
 function uiPaginateParagraphs(lines, width, size, maxLines) {
-    let pages = [];
-    for (let paragraph of lines) {
-        let rows = uiWrap(paragraph, width, size);
-        for (let i = 0; i < rows.length; i += maxLines) pages.push(rows.slice(i, i + maxLines).join('\n'));
+    let words = [];
+    for (let paragraph of lines.flatMap(line=>String(line).split('\n'))) {
+        let first=true;
+        for (let word of paragraph.trim().split(/\s+/).filter(Boolean)) {
+            let pieces=uiWrap(word,width,size);
+            pieces.forEach((text,i)=>words.push({text,separator:i===0 ? (first ? '\n' : ' ') : ''}));
+            first=false;
+        }
     }
+    let count=words.length, costs=Array(count+1).fill(Infinity), cuts=[];
+    let sentenceEnd=word=>/[.!?…][”’"'»)\]]*$/.test(word);
+    let protectedBreaks=new Set(), sentenceStarts=[];
+    for (let start=0; start<count;) {
+        let end=start, sentence=words[start].text;
+        while (end<count-1 && !sentenceEnd(words[end].text) && words[end+1].separator!=='\n') {
+            end++; sentence+=words[end].separator+words[end].text;
+        }
+        let fits=uiWrap(sentence,width,size).length<=maxLines;
+        for (let i=start; i<=end; i++) {
+            sentenceStarts[i]=start;
+            if (fits && i<end) protectedBreaks.add(i);
+        }
+        start=end+1;
+    }
+    costs[count]=0;
+    for (let start=count-1; start>=0; start--) {
+        let text='';
+        for (let end=start; end<count; end++) {
+            text+=(end===start ? '' : words[end].separator)+words[end].text;
+            let rows=text.split('\n').flatMap(part=>uiWrap(part,width,size));
+            if (rows.length>maxLines) break;
+            if (protectedBreaks.has(end)) continue;
+            let last=end===count-1, word=words[end].text;
+            let sentence=sentenceEnd(word);
+            if (!last && !sentence && start<sentenceStarts[end]) {
+                let beginning=words.slice(sentenceStarts[end],end+1).map((w,i)=>(i ? w.separator : '')+w.text).join('');
+                if (uiWrap(beginning,width*0.8,size).length===1) continue;
+            }
+            let boundary=last || sentence ? 0 : words[end+1].separator==='\n' ? 8
+                : /[,;:，、]$/.test(word) ? 28
+                : /(지만|하며|하고|으며|면서|거나|때문에|뒤|후|때)$/.test(word) ? 45 : 200;
+            let cost=120+12*(maxLines-rows.length)**2+boundary+costs[end+1];
+            if (last && start>0 && rows.length===1) cost+=40;
+            if (last && start>0 && text.replace(/\s/g,'').length<12) cost+=60;
+            if (cost<costs[start]) {
+                costs[start]=cost;
+                cuts[start]={end:end+1,text:rows.join('\n')};
+            }
+        }
+    }
+    let pages=[];
+    for (let i=0; i<count; i=cuts[i].end) pages.push(cuts[i].text);
     return pages;
 }
 // 그림 위에 쓰는 글자는 그림자를 넣어 읽기 쉽게 한다.

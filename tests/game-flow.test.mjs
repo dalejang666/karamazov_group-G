@@ -189,3 +189,25 @@ test('표지를 클릭하면 책을 펼친 뒤 이야기를 시작하며 연속 
     h.run('screen=0;mousePressed();');
     assert.equal(h.run('bookOpening'),1450);
 });
+
+test('새 페이지 나눔에서도 이전 대화는 앞의 두 면을 보여주고 현재 두 면으로 돌아온다',()=>{
+    for(const name of names){
+        const h=harness(),game=h.run(name+'Game');game.startStory();
+        const readSpread=()=>{
+            game.gameMousePressed();game.gameScreen();
+            game.gameMousePressed();game.gameScreen();
+            const st=h.state.afterChoice.at(-1);
+            assert(st.done && st.left && st.right,name+' incomplete spread');
+            return {left:st.left,right:st.right};
+        };
+        const first=readSpread();
+        game.gameMousePressed();
+        const current=readSpread();
+        game.previousDialogue();game.gameScreen();
+        let st=h.state.afterChoice.at(-1);
+        assert.deepEqual({left:st.left,right:st.right},first,name+' previous spread');
+        game.resumeDialogue();game.gameScreen();st=h.state.afterChoice.at(-1);
+        assert.deepEqual({left:st.left,right:st.right},current,name+' current spread');
+        assert.equal(game.getChoices().length,0);
+    }
+});
