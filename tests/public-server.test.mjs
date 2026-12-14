@@ -29,14 +29,18 @@ test('공개 서버의 분량 재요청, CORS, 중복 생성 방지, 동시 요�
         let raw='';for await(const chunk of req)raw+=chunk;
         const body=JSON.parse(raw);upstreamCalls++;
         assert(!body.input.includes('클라이언트의 임의 요청'));
-        assert(body.input.includes('choiceConsequences'));
+        for(const scene of ['C1','C2','C3','C4','C5','C6','C7','C8'])assert(new RegExp('"scene"\\s*:\\s*"'+scene+'"').test(body.input));
         assert.equal(body.store,false);
         await delay(100);
         res.writeHead(200,{'Content-Type':'application/json'});
         const story=JSON.parse(fs.readFileSync(new URL('../karamazov/dmitri.json',import.meta.url)));
-        const ending=story.original_ending;
-        const choiceEffects=['C1','C2','C3','C4','C5','C6','C7','C8'].map((scene,i)=>({scene,action:story.scenes.find(s=>s.id===scene).options.A.label,paragraph:1+Math.floor(i*3/8),text:ending.slice(Math.floor(i*ending.length/8),Math.floor((i+1)*ending.length/8)).repeat(upstreamCalls===1?3:1)}));
-        res.end(JSON.stringify({output_text:JSON.stringify({choiceEffects})}));
+        const paragraphs=[
+            {text:'드미트리는 알료샤에게 결별의 뜻을 전해 달라고 부탁했다. 페냐를 차분히 대했지만 의심을 거두지 못해 정원으로 갔다. 그리고리를 다치게 한 뒤에는 사람을 불러 구조하고 자기 행동을 밝혔다. 표도르는 살아 있었고 살인 사건은 일어나지 않았다.',scenes:['C1','C4','C5','C6']},
+            {text:'카테리나는 드미트리가 남겨 둔 돈을 미리 보여 주었기 때문에 그 돈의 존재를 알고 있었다. 카테리나에게 1,500루블을 돌려주었고, 남은 빚은 1,500루블이었다. 날짜와 액수를 적은 반환 확인서는 그가 실제로 갚은 몫을 확인할 근거로 남았다.',scenes:['C2','C3']},
+            {text:'그루셴카의 대답을 기다린 드미트리는 그녀와 함께 생활을 정리하기로 했다. 재산 다툼은 대면과 협박 대신 대리인과 서류를 통해 이어 갔다. 당장 돈이 생긴 것은 아니지만 다음에 어떤 근거를 확인할지 정했고, 남은 빚을 한 번에 지울 수 없다는 사실도 받아들였다.',scenes:['C7','C8']}
+        ];
+        for(const p of paragraphs)p.text=p.text.repeat(upstreamCalls===1?3:1);
+        res.end(JSON.stringify({output_text:JSON.stringify({paragraphs})}));
     });
     upstream.listen(0,'127.0.0.1');await once(upstream,'listening');
     const portServer=http.createServer();portServer.listen(0,'127.0.0.1');await once(portServer,'listening');

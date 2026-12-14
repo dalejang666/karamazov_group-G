@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseEndingResponse } from '../ending-response.mjs';
+import { parseEndingResponse, validateEndingAmounts, validateRequiredFacts } from '../ending-response.mjs';
 
 const effects=[{scene:'C4',paragraph:1,text:'페냐에게 차분히 물었던 드미트리는 다시 찾아가 사과할 수 있었다.'},
     {scene:'C3',paragraph:2,text:'카테리나가 남긴 반환 확인증은 돈의 출처를 설명할 근거로 남았다.'}];
@@ -9,6 +9,38 @@ const response=(choiceEffects=effects)=>JSON.stringify({choiceEffects});
 
 test('모든 선택의 결말 문장을 빠짐없이 문단으로 묶고 사용자에게는 본문만 전달한다',()=>{
     assert.equal(parseEndingResponse(response(),['C3','C4']),ending);
+});
+
+const paragraphs=[
+    {text:'드미트리는 카테리나를 직접 만나 결별을 말한 뒤, 페냐를 다그치지 않고 물러났다. 정원에 가지 않아 충돌을 피했다.',scenes:['C1','C4','C5']},
+    {text:'그는 숨긴 돈을 고백하고 1,500루블을 돌려주어 반환 확인서를 남겼다. 남은 빚은 따로 갚아야 했다.',scenes:['C2','C3']},
+    {text:'그루셴카의 대답을 기다린 드미트리는 그녀와 생활을 정리하기로 했다. 상속금을 기다리는 대신 창고 일을 시작했다.',scenes:['C7','C8']}
+];
+const sceneList=paragraphs.flatMap(p=>p.scenes);
+const plan=paragraphs.flatMap((p,i)=>p.scenes.map(scene=>({scene,paragraph:i+1})));
+
+test('세 문단 본문을 한 번만 표시하고 선택 누락 및 다른 문단 배치를 거부한다',()=>{
+    assert.equal(parseEndingResponse(JSON.stringify({paragraphs}),sceneList,plan),paragraphs.map(p=>p.text).join('\n\n'));
+    const missing=structuredClone(paragraphs);missing[0].scenes.pop();
+    assert.throws(()=>parseEndingResponse(JSON.stringify({paragraphs:missing}),sceneList,plan),/C5/);
+    const wrong=structuredClone(paragraphs);wrong[1].scenes.push(wrong[0].scenes.pop());
+    assert.throws(()=>parseEndingResponse(JSON.stringify({paragraphs:wrong}),sceneList,plan),/지정된 문단/);
+});
+
+test('수도원을 나와라는 동사를 허용하고 나와 함께라는 화자 누출은 거부한다',()=>{
+    const valid=structuredClone(paragraphs);valid[0].text='알료샤는 수도원을 나와 마을에 거처를 마련하고 형제들을 찾아가 도왔다.';
+    assert(parseEndingResponse(JSON.stringify({paragraphs:valid}),sceneList,plan).includes('수도원을 나와'));
+    valid[0].text='그루셴카는 나와 함께 남기로 하고 앞으로의 생활에 관해 이야기를 나누었다.';
+    assert.throws(()=>parseEndingResponse(JSON.stringify({paragraphs:valid}),sceneList,plan),/3인칭/);
+});
+
+test('잘못된 금액과 필수 사실 누락은 거부한다',()=>{
+    const payload={choices:[{result:['3,000루블을 건넸다.']}],fixedEnding:{text:['1,500루블을 돌려주었다.']},originalEnding:''};
+    assert.doesNotThrow(()=>validateEndingAmounts('3,000루블과 1,500루블',payload));
+    assert.throws(()=>validateEndingAmounts('3루블을 받았다.',payload),/자릿수/);
+    const facts=[{paragraph:2,text:'남은 빚은 1,500루블이었다.'}];
+    assert.throws(()=>validateRequiredFacts('첫 문단이다.\n\n나머지는 갚았다.\n\n마지막이다.',facts),/필수 사실/);
+    assert.doesNotThrow(()=>validateRequiredFacts('첫 문단이다.\n\n남은 빚은 1,500루블이었다.\n\n마지막이다.',facts));
 });
 
 test('1인칭 서술과 네 번째 문단을 거부하고 인물의 직접 대사는 허용한다',()=>{
