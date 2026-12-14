@@ -19,6 +19,12 @@ const paragraphs=[
 const sceneList=paragraphs.flatMap(p=>p.scenes);
 const plan=paragraphs.flatMap((p,i)=>p.scenes.map(scene=>({scene,paragraph:i+1})));
 
+test('실제 생성 응답의 문단 끝 글자 수 표시는 빼고 금액과 본문은 유지한다',()=>{
+    const counted=paragraphs.map((p,i)=>({...p,text:p.text+' ('+(150+i)+'자)'}));
+    assert.equal(parseEndingResponse(JSON.stringify({paragraphs:counted}),sceneList,plan),paragraphs.map(p=>p.text).join('\n\n'));
+    assert(parseEndingResponse(JSON.stringify({paragraphs:counted}),sceneList,plan).includes('1,500루블'));
+});
+
 test('세 문단 본문을 한 번만 표시하고 선택 누락 및 다른 문단 배치를 거부한다',()=>{
     assert.equal(parseEndingResponse(JSON.stringify({paragraphs}),sceneList,plan),paragraphs.map(p=>p.text).join('\n\n'));
     const missing=structuredClone(paragraphs);missing[0].scenes.pop();
