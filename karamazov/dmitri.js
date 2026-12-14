@@ -6,7 +6,7 @@ function createDmitriGame() {
     let characterData;
 
     function loadData() {
-        characterData = loadJSON('dmitri.json?v=20261214-play');
+        characterData = loadJSON('dmitri.json?v=20261214-ending-review');
     }
 
     function loadPictures() {
@@ -263,6 +263,7 @@ function createDmitriGame() {
                 question:variant(currentScene,'question'),
                 A:variant(currentScene.options.A,'label'), B:variant(currentScene.options.B,'label'),
                 hintA:variant(currentScene.options.A,'hint'), hintB:variant(currentScene.options.B,'hint'),
+                endingChoices:{A:!hasNextChoice(currentScene.options.A),B:!hasNextChoice(currentScene.options.B)},
                 hasPrevious:hasPreviousDialogue()});
             return;
         }

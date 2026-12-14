@@ -319,8 +319,32 @@ test('결말은 원작의 3인칭과 세 문단 구조를 요청하고 비교 �
     assert(req.prompt.includes('같은 3인칭'));assert(req.prompt.includes('정확히 3문단'));
     assert(req.prompt.includes(JSON.stringify(h.context.payload.originalEnding)));
     h.run("endingRequest=makeEndingRequest(payload);generatedEnding='바뀐 첫 사건.\\n\\n바뀐 판결.\\n\\n남은 사람들의 삶.';");
-    const pairs=h.run('pairedComparisonPages()');
+    const all=h.run('pairedComparisonPages()');assert(all[0].background);assert(all[0].original.includes('서로 다른 두 돈'));
+    const pairs=all.filter(pair=>!pair.background);
     assert.equal(pairs.length,3);assert.equal(pairs[0].mine,'바뀐 첫 사건.');
     assert.equal(pairs[1].heading,'돈과 사건의 결론');assert.equal(pairs[2].mine,'남은 사람들의 삶.');
     assert(pairs[1].original.includes('1,500루블'));
+});
+
+test('대본의 나는을 요청 자료에서 바꾸되 나와라는 동사와 직접 대사는 보존한다',()=>{
+    const h=harness();
+    assert.equal(h.run("referenceNarration('나는 수도원을 나와 마을에 머물렀다.','알료샤')"),'알료샤는 수도원을 나와 마을에 머물렀다.');
+    assert.equal(h.run("referenceNarration('그녀는 나와 함께 남았다.','드미트리')"),'그녀는 드미트리와 함께 남았다.');
+    assert.equal(h.run("referenceNarration('그녀는 “나와 함께 남아 줘.”라고 말했다.','드미트리')"),'그녀는 “나와 함께 남아 줘.”라고 말했다.');
+});
+
+test('마지막 선택 안내는 마우스를 올리지 않아도 표시한다',()=>{
+    const h=harness(),labels=[];
+    for(const f of ['uiBlurBackground','uiBook','uiNamePlate','uiCover','uiCorners','uiDivider','uiTab'])h.context[f]=()=>{};
+    h.context.uiText=(text)=>labels.push(text);h.context.uiTextBox=()=>{};h.context.choiceRiseProgress=()=>1;
+    h.run("choiceRise={question:'마지막 질문',start:0};");
+    // harness가 가린 실제 화면 함수를 다시 가져와 마우스 밖의 상태에서 그린다.
+    const source=fs.readFileSync(new URL('sketch.js',directory),'utf8');
+    const fn=source.slice(source.indexOf('function choiceScreen(st) {'),source.indexOf('// 선택지를 누르면',source.indexOf('function choiceScreen(st) {')));
+    h.run(fn);h.context.choiceHit=()=>null;
+    h.run("choiceScreen({title:'마지막',picture:'',text:'요약',question:'마지막 질문',A:'첫 선택',B:'둘째 선택',endingChoices:{A:true,B:true}});");
+    assert(labels.some(s=>s.includes('마지막 선택입니다. 이 선택 이후 결말을 확인해 보세요.')));
+    labels.length=0;
+    h.run("choiceScreen({title:'마지막',picture:'',text:'요약',question:'마지막 질문',A:'첫 선택',B:'둘째 선택',endingChoices:{A:true,B:false}});");
+    assert(labels.includes('이 선택 이후 결말로 이어집니다.'));
 });

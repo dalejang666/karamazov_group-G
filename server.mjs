@@ -14,7 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { replayEndingRequest } from './ending-replay.mjs';
-import { parseEndingResponse } from './ending-response.mjs';
+import { parseEndingResponse, validateEndingAmounts, validateRequiredFacts } from './ending-response.mjs';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 
@@ -152,23 +152,31 @@ async function callGemini(model, prompt) {
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // 실패 종류에 따라 같은 모델로 한 번 더 시도하거나, 예비 모델로 넘어가거나, 바로 멈춘다.
-async function generateEnding(prompt, lengthTarget, choices) {
+async function generateEnding(prompt, lengthTarget, payload, paragraphPlan, requiredFacts) {
     let lastError = null;
-    const scenes=choices.map(choice=>choice.scene);
+    const scenes=payload.choices.map(choice=>choice.scene);
     let nextPrompt=prompt;
     for (const model of MODELS) {
         for (let attempt = 1; attempt <= 3; attempt++) {
             try {
                 const raw = await callGemini(model, nextPrompt);
                 let text;
-                try { text=parseEndingResponse(raw,scenes); }
+                try { text=parseEndingResponse(raw,scenes,paragraphPlan); validateEndingAmounts(text,payload); validateRequiredFacts(text,requiredFacts); }
                 catch (error) {
-                    nextPrompt=prompt+'\n\n직전 응답 검토 결과: '+error.message+' choiceEffects 배열에는 '+scenes.join(', ')+' 각각의 scene과 paragraph, text가 반드시 있어야 한다. 각 선택의 고유한 후속 결과 문장이 담긴 JSON을 다시 작성하라.';
+                    nextPrompt=prompt+'\n\n직전 응답 검토 결과: '+error.message+' paragraphs 세 개 안에 완성된 본문 text와 scenes를 넣고 '+scenes.join(', ')+'를 빠짐없이 연결하라. 같은 문장을 복사하지 말고 해당 선택의 고유한 영향을 본문으로 써라. JSON을 다시 작성하라.';
                     throw new GeminiError('coverage',0,error.message);
                 }
                 if (text.length<lengthTarget.min || text.length>lengthTarget.max) {
                     const adjustment=text.length<lengthTarget.min ? '후속 행동과 관계 변화를 구체화하여 분량을 늘려라.' : '과거 사건 요약과 군더더기를 덜어 분량을 줄여라.';
-                    nextPrompt=prompt+'\n\n직전 응답은 '+text.length+'자로 분량 조건에 맞지 않았다. '+adjustment+' 아래 직전 JSON의 scene과 paragraph는 유지하고 각 text만 '+lengthTarget.perChoice+'자 안팎으로 다시 써라. 마지막 항목에는 확정 결말의 최종 사건까지 넣어라. 모든 선택의 영향을 유지하면서 전체 '+lengthTarget.target+'자 안팎으로 맞춰라. 아래 JSON은 수정할 자료다.\n'+raw;
+                    nextPrompt=[
+                        '아래 결말 초안의 길이를 조정하는 한국어 소설 편집자다. 인물의 선택과 사건을 바꾸지 말고 3인칭의 자연스러운 세 문단으로 고쳐라.',
+                        '현재 본문 '+text.length+'자를 목표 '+lengthTarget.target+'자, 허용 '+lengthTarget.min+'~'+lengthTarget.max+'자로 맞춘다. '+adjustment+' 각 문단은 약 '+Math.round(lengthTarget.target/3)+'자다. scenes는 내부 목록이며 분량에서 제외한다.',
+                        '각 선택의 영향과 마지막 처지를 유지하고, 같은 행동을 되풀이하지 않는다. 새로운 사건이나 원작 결말을 끼워 넣지 않는다.',
+                        '필수 사실 문장은 지정된 문단에 그대로 남긴다: '+JSON.stringify(requiredFacts),
+                        '선택 자료: '+JSON.stringify(payload.choices.map(c=>({scene:c.scene,action:c.label,effectHint:c.effectHint}))),
+                        '출력은 {"paragraphs":[{"text":"완성된 본문", "scenes":["반영한 장면 번호"]}]} 형식이다. paragraphs 세 개와 모든 선택의 scenes 연결을 유지하라. 본문 외의 해설은 쓰지 않는다.',
+                        '수정할 초안 JSON:\n'+raw
+                    ].join('\n\n');
                     throw new GeminiError('length',0,'결말 분량 '+text.length+'자');
                 }
                 return { text, model };
@@ -267,7 +275,7 @@ async function handleEnding(req, res) {
         return sendJSON(res, info.status, { ok: false, code: info.code, error: info.message }, cors);
     }
 
-    const { payload, prompt, lengthTarget } = request;
+    const { payload, prompt, lengthTarget, paragraphPlan, requiredFacts } = request;
     const cacheKey = JSON.stringify([payload.character, payload.choices.map(choice => [choice.scene, choice.choice])]);
     const cached = endingCache.get(cacheKey);
     if (cached && cached.expires > Date.now()) return sendJSON(res, 200, { ok: true, ending: cached.text, model: cached.model }, cors);
@@ -281,7 +289,7 @@ async function handleEnding(req, res) {
         let task = pendingEndings.get(cacheKey);
         if (!task) {
             hourlyRequests++;
-            task = generateEnding(prompt, lengthTarget, payload.choices);
+            task = generateEnding(prompt, lengthTarget, payload, paragraphPlan, requiredFacts);
             pendingEndings.set(cacheKey, task);
             task.then(result => {
                 if (endingCache.size >= 100) endingCache.delete(endingCache.keys().next().value);
