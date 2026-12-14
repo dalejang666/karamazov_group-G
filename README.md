@@ -4,14 +4,24 @@
 
 ## 작업 위치
 
-- `stories/dmitri.json` — 장대일
-- `stories/grushenka.json` — 김준표
-- `stories/alyosha.json` — 민서정
-- `stories/ivan.json` — 권나연
-- `public/` — 공통 p5.js 화면과 이미지·소리 자료
+- `karamazov/dmitri.json` — 장대일
+- `karamazov/grushenka.json` — 김준표
+- `karamazov/alyosha.json` — 민서정
+- `karamazov/ivan.json` — 권나연
+- `karamazov/` — 공통 p5.js 화면과 이미지 및 소리 자료
 - `server.mjs` — 마지막 선택 후 Gemini에 요청하는 서버
 
-이 파일들은 작업을 시작하면서 추가한다. 인물별 이야기 파일의 형식은 먼저 함께 정한 다음 작성한다.
+인물별 JSON의 `summary`는 선택 화면 왼쪽에 표시할 짧은 상황 요약이다. 본문 전체를 복사하지 않는다.
+
+## 플레이 조작
+
+- 스페이스바 또는 오른쪽 방향키: 대화 완성 및 다음 대화. 선택 화면에서는 선택지를 대신 누르지 않는다.
+- 왼쪽 방향키: 읽은 이전 대화. 선택 기록은 바뀌지 않는다.
+- ESC: 일시정지 또는 복귀. 관계도를 보고 있다면 관계도를 먼저 닫는다.
+- 오른쪽 위 인물관계도: 현재 경로에서 중요한 사람들의 관계를 확인하고 같은 위치로 복귀한다.
+- 오른쪽 위 reset: 확인 후 현재 인물의 이야기를 처음부터 다시 시작한다.
+
+최종 발표를 위한 수정 근거와 검사는 [플레이 피드백 반영 기록](PLAYTEST_FEEDBACK.md)에 정리한다.
 
 ## 협업 방법
 

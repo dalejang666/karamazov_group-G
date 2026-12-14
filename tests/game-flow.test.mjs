@@ -248,3 +248,79 @@ test('새 페이지 나눔에서도 이전 대화는 앞의 두 면을 보여주
         assert.equal(game.getChoices().length,0);
     }
 });
+
+test('관계도를 읽고 닫아도 선택과 대화 위치를 보존하고 애니메이션의 시계만 멈춘다',()=>{
+    const h=harness(),game=play(h,'ivan');
+    h.run('selectedCharacter=2;screen=4;choiceRise={start:800};');
+    const before=JSON.stringify(game.getChoices());
+    h.run('openRouteRelationships();'); assert.equal(h.run('screen'),12);
+    h.state.clock=5000;h.context.keyCode=27;h.context.keyPressed();
+    assert.equal(h.run('screen'),4);assert.equal(h.run('choiceRise.start'),4800);
+    assert.equal(JSON.stringify(game.getChoices()),before);
+    assert(h.run("ROUTE_RELATIONS[1].some(n=>n[0]==='스메르쟈코프')"));
+    assert(h.run("ROUTE_RELATIONS[2].some(n=>n[0]==='일류샤')"));
+    assert(h.run("ROUTE_RELATIONS[3].some(n=>n[0]==='무샬로비치')"));
+});
+
+test('스페이스와 오른쪽 키는 대화를 넘기고 왼쪽은 읽은 대화로 가며 선택은 대신 누르지 않는다',()=>{
+    for(const [i,name] of names.entries()){
+        const h=harness(),game=h.run(name+'Game');game.startStory();
+        h.run('selectedCharacter='+(i+1)+';screen=4;');
+        for(let j=0;j<10;j++){h.context.keyCode=j%2?39:32;assert.equal(h.context.keyPressed(),false);game.gameScreen();}
+        const before=JSON.stringify(game.getChoices());
+        h.context.keyCode=37;h.context.keyPressed();assert(game.isReplaying(),name);
+        for(let j=0;j<20 && game.isReplaying();j++){h.context.keyCode=39;h.context.keyPressed();}
+        assert(!game.isReplaying(),name);assert.equal(JSON.stringify(game.getChoices()),before);
+        for(let j=0;j<100 && !game.isChoosing();j++){h.context.keyCode=32;h.context.keyPressed();game.gameScreen();}
+        assert(game.isChoosing(),name);
+        for(const code of [32,39,32]){h.context.keyCode=code;h.context.keyPressed();}
+        assert(game.isChoosing());assert.equal(game.getChoices().length,0);
+    }
+});
+
+test('reset 취소는 보존하고 확인은 현재 인물의 선택과 생성 결과를 초기화한다',()=>{
+    const h=harness(),game=play(h,'dmitri');h.run('selectedCharacter=1;screen=9;');
+    h.context.confirm=()=>false;h.run('resetPlay();');assert(game.isFinished());assert.equal(h.run('screen'),9);
+    h.context.confirm=()=>true;h.run('resetPlay();');
+    assert.equal(game.getChoices().length,0);assert(!game.isFinished());assert.equal(h.run('screen'),4);
+    assert.equal(h.run('endingStatus'),'idle');
+});
+
+test('선택 화면은 별도로 쓴 요약을 사용하고 그루셴카의 사촌 공개 선택은 제거한다',()=>{
+    for(const name of names){
+        const d=JSON.parse(fs.readFileSync(new URL(name+'.json',directory)));
+        for(const scene of d.scenes)assert(scene.summary?.length,name+' '+scene.id);
+        const h=harness(),game=h.run(name+'Game');let choice;
+        h.context.choiceScreen=st=>choice=st;game.startStory();
+        for(let j=0;j<100&&!game.isChoosing();j++)game.gameMousePressed();
+        game.gameScreen();assert(choice.text && choice.text.length<180,name);
+        assert.notEqual(choice.text,d.scenes[0].setup.join(' '));
+    }
+    for(const letter of ['A','B']){
+        const h=harness(),game=play(h,'grushenka',letter);
+        assert(!game.getChoices().some(c=>c.scene==='G8'));
+        assert(!game.getEndingPayload().fixedEnding.text.join(' ').includes('친척이라는 사실을 밝힌 뒤'));
+    }
+});
+
+test('알료샤가 두 여인을 본 장면과 가슴 몸짓을 처음 본 장면의 이미지가 분리된다',()=>{
+    const h=harness(),game=play(h,'alyosha');
+    const events=game.getEndingPayload().events;
+    const women=events.find(e=>e.paragraphs.some(p=>p.startsWith('카테리나의 집에서는')));
+    const chest=events.find(e=>e.paragraphs.some(p=>p.startsWith('그날 저녁, 수도원으로')));
+    assert.equal(women.image,'assets/grushenka/02_G1A_입맞춤을거절하다.png');
+    assert.equal(chest.image,'assets/alyosha/05_드미트리의 고백.jpg');
+    assert.notEqual(women,chest);
+});
+
+test('결말은 원작의 3인칭과 세 문단 구조를 요청하고 비교 화면도 문단별로 짝지어 넘긴다',()=>{
+    const h=harness(),game=play(h,'dmitri');h.context.payload=game.getEndingPayload();
+    const req=h.run('makeEndingRequest(payload)');
+    assert(req.prompt.includes('같은 3인칭'));assert(req.prompt.includes('정확히 3문단'));
+    assert(req.prompt.includes(JSON.stringify(h.context.payload.originalEnding)));
+    h.run("endingRequest=makeEndingRequest(payload);generatedEnding='바뀐 첫 사건.\\n\\n바뀐 판결.\\n\\n남은 사람들의 삶.';");
+    const pairs=h.run('pairedComparisonPages()');
+    assert.equal(pairs.length,3);assert.equal(pairs[0].mine,'바뀐 첫 사건.');
+    assert.equal(pairs[1].heading,'돈과 사건의 결론');assert.equal(pairs[2].mine,'남은 사람들의 삶.');
+    assert(pairs[1].original.includes('1,500루블'));
+});
