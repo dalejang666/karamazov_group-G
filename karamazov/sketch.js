@@ -1197,8 +1197,12 @@ function closeRouteRelationships() {
     screen=relationReturn;
 }
 function resetPlay() {
-    if (!confirm('현재 선택과 진행을 지우고 이 인물의 이야기를 처음부터 시작할까요?')) return;
-    activeGame().startStory(); screen=4;
+    if (!confirm('현재 선택과 진행을 지우고 첫 메인화면으로 돌아갈까요?')) return;
+    activeGame().startStory();
+    endingRequest=null; generatedEnding=''; endingSource='';
+    endingPages=[]; comparisonPages=[];
+    bookOpening=null; loadingReturnScreen=null;
+    selectedCharacter=0; screen=0;
 }
 function playToolsMouse() {
     if (!hasPlayTools() || picturesLoading()) return false;
