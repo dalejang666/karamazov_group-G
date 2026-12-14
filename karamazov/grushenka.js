@@ -6,7 +6,7 @@ function createGrushenkaGame() {
     let characterData;
 
     function loadData() {
-        characterData = loadJSON('grushenka.json');
+        characterData = loadJSON('grushenka.json?v=20261214-play');
     }
 
     function loadPictures() {
@@ -91,7 +91,7 @@ function createGrushenkaGame() {
         }
         return clean;
     }
-    // 긴 문단은 책 아래쪽 글 칸(3줄)에 맞게 나눈다.
+    // 긴 문단은 책 아래쪽 글 칸에 맞게 나눈다.
     function paginate(lines) {
         return uiPaginateParagraphs(lines.filter(function(line) { return line; }), STORY_W, STORY_SIZE, STORY_LINES);
     }
@@ -259,7 +259,7 @@ function createGrushenkaGame() {
         gameAlpha=min(255,gameAlpha+5);
         if (phase==='choice') {
             choiceScreen({title:gameTitle, picture:gamePicture,
-                text:paragraphs.join(' ').replace(/\n/g,' '),
+                text:readParts(currentScene.summary || []).join(' '),
                 question:variant(currentScene,'question'),
                 A:variant(currentScene.options.A,'label'), B:variant(currentScene.options.B,'label'),
                 hintA:variant(currentScene.options.A,'hint'), hintB:variant(currentScene.options.B,'hint'),
@@ -326,6 +326,12 @@ function createGrushenkaGame() {
         replayPages=toSpreads(previousPages());
         replayIndex=replayPages.length-1;
     }
+    function forwardDialogue() {
+        if (isReplaying()) {
+            if (replayIndex<replayPages.length-1) replayIndex++;
+            else resumeDialogue();
+        } else if (!['choice','finished'].includes(phase)) advance();
+    }
     function resumeDialogue() { replayIndex=-1; replayPages=[]; }
     function isReplaying() { return replayIndex>=0; }
     function getReadingHistory() {
@@ -346,7 +352,7 @@ function createGrushenkaGame() {
     function getEndingPayload() { return endingPayload ? JSON.parse(JSON.stringify(endingPayload)) : null; }
     function isFinished() { return phase === 'finished'; }
 
-    return {loadData, loadPictures, portrait, startStory, gameScreen, gameMousePressed, getChoices, getReadingHistory, previousDialogue, resumeDialogue, isReplaying, isFinished, getEndingPayload, currentPicture, isChoosing};
+    return {loadData, loadPictures, portrait, startStory, gameScreen, gameMousePressed, getChoices, getReadingHistory, previousDialogue, forwardDialogue, resumeDialogue, isReplaying, isFinished, getEndingPayload, currentPicture, isChoosing};
 }
 
 function loadGrushenkaData() { grushenkaGame.loadData(); }

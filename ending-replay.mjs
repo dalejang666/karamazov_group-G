@@ -61,7 +61,7 @@ export function replayEndingRequest(input) {
         mouseX: -1, mouseY: -1, frameCount: 1,
         CENTER: 'center', LEFT: 'left', RIGHT: 'right', TOP: 'top', ARROW: 'default', HAND: 'pointer', BOLD: 'bold',
         min: Math.min, max: Math.max, floor: Math.floor,
-        loadJSON: file => JSON.parse(stories[file]),
+        loadJSON: file => JSON.parse(stories[file.split('?')[0]]),
         loadImage: () => null,
         textWidth: value => String(value).length * 20,
         confirm: () => false
