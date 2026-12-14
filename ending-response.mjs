@@ -2,6 +2,9 @@ function checkNarration(text) {
     const narration=text.replace(/[“「][\s\S]*?[”」]|"[^"\n]*"/g,'');
     if (/(^|[\s.!?])(?:나는|내가|나를|나의|나도|나만|나에게|나에게는|내게는|내겐|우리는|우리가|우리를|우리의|우리와|우리도|우리에게)(?=\s)/.test(narration) || /(^|[\s.!?])나와\s+(함께|같이)/.test(narration)) throw new Error('대사 밖의 서술은 원작 비교문과 같은 3인칭으로 작성해야 한다.');
 }
+function cleanParagraph(text) {
+    return text.replace(/\s*[（(]\s*\d[\d,]*\s*자(?:\s*[\/／]\s*\d[\d,]*\s*자)?\s*[)）]\s*$/u,'').trim();
+}
 
 export function parseEndingResponse(raw, scenes, plan) {
     let data;
@@ -11,7 +14,7 @@ export function parseEndingResponse(raw, scenes, plan) {
         const covered=new Set(),texts=[];
         for (const [index, paragraph] of data.paragraphs.entries()) {
             if (typeof paragraph?.text!=='string' || paragraph.text.trim().length<20 || !Array.isArray(paragraph.scenes)) throw new Error('각 문단의 본문과 scenes 배열이 필요하다.');
-            const text=paragraph.text.trim();checkNarration(text);
+            const text=cleanParagraph(paragraph.text);checkNarration(text);
             if (texts.includes(text)) throw new Error('같은 본문 문단을 반복하지 않는다.');
             texts.push(text);
             for (const scene of paragraph.scenes) {
@@ -34,7 +37,7 @@ export function parseEndingResponse(raw, scenes, plan) {
     for (const effect of data.choiceEffects) {
         if (!effect || !scenes.includes(effect.scene) || covered.has(effect.scene)) throw new Error('선택 근거의 장면 번호가 중복되거나 잘못되었다.');
         if (typeof effect.text!=='string') throw new Error(effect.scene+'의 결말 문장이 없다.');
-        const text=effect.text.trim();
+        const text=cleanParagraph(effect.text);
         if (text.length<8 || sentences.has(text)) throw new Error(effect.scene+'의 고유한 결말 문장이 필요하다.');
         checkNarration(text);
         if (!Number.isInteger(effect.paragraph) || effect.paragraph<1 || effect.paragraph>Math.min(3,scenes.length) || effect.paragraph<lastParagraph || effect.paragraph>lastParagraph+1) throw new Error('문단 번호는 1부터 3까지 차례대로 지정해야 한다.');
