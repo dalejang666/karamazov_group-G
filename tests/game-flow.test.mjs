@@ -278,12 +278,22 @@ test('스페이스와 오른쪽 키는 대화를 넘기고 왼쪽은 읽은 대�
     }
 });
 
-test('reset 취소는 보존하고 확인은 현재 인물의 선택과 생성 결과를 초기화한다',()=>{
+test('reset 취소는 보존하고 확인하면 첫 책 표지로 돌아가 인물 선택과 진행을 초기화한다',()=>{
     const h=harness(),game=play(h,'dmitri');h.run('selectedCharacter=1;screen=9;');
     h.context.confirm=()=>false;h.run('resetPlay();');assert(game.isFinished());assert.equal(h.run('screen'),9);
     h.context.confirm=()=>true;h.run('resetPlay();');
-    assert.equal(game.getChoices().length,0);assert(!game.isFinished());assert.equal(h.run('screen'),4);
+    assert.equal(game.getChoices().length,0);assert(!game.isFinished());assert.equal(h.run('screen'),0);
+    assert.equal(h.run('selectedCharacter'),0);assert.equal(h.run('bookOpening'),null);
     assert.equal(h.run('endingStatus'),'idle');
+});
+
+test('reset 뒤 늦게 도착한 AI 응답은 첫 메인화면을 바꾸지 않는다',async()=>{
+    const h=harness(),game=play(h,'dmitri');h.run('selectedCharacter=1;beginEnding();');
+    let resolve;h.context.window.generateLiteraryEnding=()=>new Promise(r=>resolve=r);
+    const pending=h.run('requestAIEnding();');assert.equal(h.run('endingStatus'),'loading');
+    h.run('resetPlay();');resolve('뒤늦게 도착한 결말');await pending;
+    assert.equal(h.run('screen'),0);assert.equal(h.run('selectedCharacter'),0);
+    assert.equal(h.run('generatedEnding'),'');assert.equal(game.getChoices().length,0);
 });
 
 test('선택 화면은 별도로 쓴 요약을 사용하고 그루셴카의 사촌 공개 선택은 제거한다',()=>{
