@@ -1,0 +1,23 @@
+{
+  "checkedAt": "2026-12-16T10:54:22.176Z",
+  "tracks": [
+    {
+      "file": "tchaikovsky-october.mp3",
+      "url": "https://archive.org/download/CaelaHarrisonOctober_Tchaikovsky_/20081017october.mp3",
+      "performer": "Caela Harrison",
+      "license": "CC BY 2.5",
+      "source": "https://archive.org/details/CaelaHarrisonOctober_Tchaikovsky_",
+      "bytes": 5089861,
+      "sha256": "b6b6ec72abfa5938116f3559daefb47003e0c46451d61f5773e55c788f22baed"
+    },
+    {
+      "file": "rachmaninoff-elegie.mp3",
+      "url": "https://classical-sound.up.seesaa.net/image/Rachmaninov-Elegie.mp3",
+      "performer": "ANDO TOWA / Classical Music Sound Library",
+      "license": "CC BY 2.1 Japan",
+      "source": "https://classical-sound.seesaa.net/article/306461078.html",
+      "bytes": 7563090,
+      "sha256": "03fa9455b9231da9e0294a80b224af6749bfd87158318cee9301d24f9c61c46a"
+    }
+  ]
+}

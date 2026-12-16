@@ -29,8 +29,10 @@ body {
 }
 
 main {
-  width: 100%;
-  height: 100%;
+  position: relative;
+  width: min(100vw, calc(var(--viewport-height) * 16 / 9));
+  height: min(var(--viewport-height), calc(100vw * 9 / 16));
+  flex-shrink: 0;
   min-width: 0;
   min-height: 0;
 }
@@ -41,3 +43,74 @@ canvas {
   width: min(100vw, calc(var(--viewport-height) * 16 / 9)) !important;
   height: min(var(--viewport-height), calc(100vw * 9 / 16)) !important;
 }
+
+#sound-controls {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  left: max(12px, env(safe-area-inset-left));
+  z-index: 1000;
+  color: #eddfc5;
+}
+
+#sound-controls button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  padding: 9px;
+  color: inherit;
+  background: #29211beb;
+  border: 1px solid #857158;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+#sound-controls button:hover {
+  border-color: #f6e3be;
+  background: #403124;
+}
+
+#sound-controls :focus-visible {
+  outline: 2px solid #f6e3be;
+  outline-offset: 3px;
+}
+
+#sound-controls svg {
+  width: 23px;
+  height: 23px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+#sound-panel:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+  padding: 10px 12px;
+  background: #211b16f5;
+  border: 1px solid #857158;
+  border-radius: 6px;
+  box-shadow: 0 4px 16px #0006;
+}
+
+#sound-volume {
+  width: min(140px, 35vw);
+  accent-color: #c9aa77;
+  cursor: pointer;
+}
+
+#sound-level {
+  min-width: 43px;
+  font: bold 14px 'Nanum Myeongjo', serif;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+#sound-controls .sound-cross,
+#sound-controls[data-muted="true"] .sound-waves { display: none; }
+#sound-controls[data-muted="true"] .sound-cross { display: initial; }

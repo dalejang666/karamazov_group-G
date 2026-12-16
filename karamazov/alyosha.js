@@ -275,7 +275,9 @@ function createAlyoshaGame() {
         }
         // 진짜 책처럼 왼쪽 면을 다 읽으면 오른쪽 면으로 이어진다.
         let typed=line.substring(0,gameTypingIndex);
+        let spreadStart=page-page%2;
         readingScreen({title:gameTitle, picture:gamePicture, alpha:gameAlpha,
+            narration:{key:events.length+':'+spreadStart,text:paragraphs.slice(spreadStart,spreadStart+2).join(' '),sources:events.at(-1).paragraphs},
             left:page%2 ? paragraphs[page-1] : typed, right:page%2 ? typed : '',
             done:gameTypingIndex===line.length, hasPrevious:hasPreviousDialogue(), finished:false});
     }
@@ -345,7 +347,7 @@ function createAlyoshaGame() {
                 count=page+(gameTypingIndex===(paragraphs[page]||'').length ? 1 : 0);
             }
             lines.slice(0,count).forEach(function(text,j) {
-                history.push({title:event.title,text:text,image:event.image,side:j%2});
+                history.push({title:event.title,text:text,image:event.image,side:j%2,narrationSources:event.paragraphs.slice()});
             });
         }
         return history;
