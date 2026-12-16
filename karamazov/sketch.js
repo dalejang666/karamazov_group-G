@@ -63,42 +63,75 @@ let pictureProgress = 0;
 let loadingCompleteFrames = 0;
 let failedPictures = [];
 let loadingReturnScreen = null;
+let pictureQueue = [];
+let activePictureLoads = 0;
 const LOADING_START = {label:'시작하기', side:'R', y:893};
 
 function picturesLoading() {
     return loadingPictures>0 || (totalPictures>0 && loadingCompleteFrames<15);
 }
 
+function loadStoryPicture(path, done, failed) {
+    return fetch(path).then(response=>{
+        if (!response.ok) throw new Error('이미지 응답: '+response.status);
+        return response.blob();
+    }).then(blob=>{
+        const url=URL.createObjectURL(blob);
+        try {
+            loadImage(url, img=>{URL.revokeObjectURL(url);done(img);}, error=>{
+                URL.revokeObjectURL(url);failed(error);
+            });
+        } catch (error) {
+            URL.revokeObjectURL(url);failed(error);
+        }
+    }).catch(failed);
+}
+
+function pumpPictureQueue() {
+    while (activePictureLoads<3 && pictureQueue.length) {
+        const path=pictureQueue.shift();
+        activePictureLoads++;
+        let finished=false;
+        const finish=(img,error)=>{
+            if (finished) return;
+            finished=true;
+            activePictureLoads--;
+            loadingPictures--;
+            if (error) {
+                failedPictures.push(path);
+                console.error('사진 경로 오류: '+path,error);
+            } else pictures[path]=img;
+            pumpPictureQueue();
+        };
+        try { loadStoryPicture(path,img=>finish(img),error=>finish(null,error || new Error('이미지 읽기 실패'))); }
+        catch (error) { finish(null,error); }
+    }
+}
+
 function loadStoryPictures(paths) {
-    let pending=paths.filter(path=>!Object.prototype.hasOwnProperty.call(pictures,path));
+    let pending=[...new Set(paths)].filter(path=>!Object.prototype.hasOwnProperty.call(pictures,path));
     if (!pending.length) return;
     if (loadingPictures===0) {
         totalPictures=0;
         pictureProgress=0;
         loadingCompleteFrames=0;
     }
-    for (let path of pending) {
-        pictures[path] = null;
-        loadingPictures++;
-        totalPictures++;
-        loadImage(path, function(img) {
-            pictures[path] = img;
-            loadingPictures--;
-        }, function() {
-            failedPictures.push(path);
-            loadingPictures--;
-            console.error('사진 경로 오류: ' + path);
-        });
-    }
+    loadingPictures+=pending.length;
+    totalPictures+=pending.length;
+    for (let path of pending) { pictures[path]=null;pictureQueue.push(path); }
+    pumpPictureQueue();
 }
 function setup() {
     createCanvas(1280, 720);
     textFont('Nanum Myeongjo');
     textStyle(BOLD);
     clickSound = loadSound('assets/audio/click.ogg', function() {
-        clickSound.setVolume(0.22);
+        clickSound.setVolume(0.60*(window.gameMusic?.getEffectVolume?.() ?? 1));
         clickSound.playMode('restart');
     }, function() { clickSound = null; });
+    window.gameMusic?.onVolumeChange?.(()=>{
+        if (clickSound) clickSound.setVolume(0.60*window.gameMusic.getEffectVolume());
+    });
     loadStoryPictures([0,1,2,3].map(characterPortrait));
 }
 
@@ -110,6 +143,8 @@ function characterPortrait(index) {
 }
 // 모든 화면은 시안(1920×1080) 좌표로 그리고 캔버스(1280×720)에 맞게 줄인다.
 function draw() {
+    window.gameMusic?.followScreen(screen);
+    if (screen!==4) window.gameNarration?.stop();
     textFont('Nanum Myeongjo');
     textStyle(BOLD);
     clickTargets.length = 0;
@@ -162,6 +197,8 @@ function hoverOutline(x,y,w,h) {
 }
 function playClick() {
     if (!clickSound || !clickSound.isLoaded()) return;
+    clickSound.setVolume(0.60*(window.gameMusic?.getEffectVolume?.() ?? 1));
+    window.gameMusic?.duck();
     userStartAudio();
     clickSound.play();
 }
@@ -390,6 +427,7 @@ function readAreaHit() { return hit(READ_BOOK.x, READ_BOOK.y, READ_BOOK.w, 1080-
 // st = {title, picture, alpha, left, right, done, hasPrevious, replay, finished}
 // 왼쪽 면 → 오른쪽 면 순서로 읽는다.
 function readingScreen(st) {
+    if (st.narration) window.gameNarration?.show(['dmitri','ivan','alyosha','grushenka'][selectedCharacter-1],st.narration.key,st.narration.text,'reading',st.narration.sources);
     uiCover(st.picture, 0, 0, 1920, 1080, st.alpha);
     uiBook(READ_BOOK);
     let L = READ_BOOK.L, R = READ_BOOK.R;
@@ -431,6 +469,7 @@ function drawBookMove(picture, e) {
 }
 function choiceScreen(st) {
     if (choiceFall) {
+        window.gameNarration?.stop();
         let t = constrain((millis() - choiceFall.start) / CHOICE_RISE_MS, 0, 1);
         drawBookMove(st.picture, 1 - easeInOut(t));
         if (t >= 1) { let done = choiceFall.done; choiceFall = null; done(); }
@@ -439,9 +478,11 @@ function choiceScreen(st) {
     if (!choiceRise || choiceRise.question !== st.question) choiceRise = {question: st.question, start: millis()};
     let t = choiceRiseProgress();
     if (t < 1) {
+        window.gameNarration?.stop();
         drawBookMove(st.picture, easeInOut(t));
         return;
     }
+    window.gameNarration?.show(['dmitri','ivan','alyosha','grushenka'][selectedCharacter-1],'choice:'+st.question,st.question,'choice');
     uiBlurBackground(st.picture);
     let endingChoices=st.endingChoices || {}, last=endingChoices.A && endingChoices.B;
     if (last) uiText('마지막 선택입니다. 이 선택 이후 결말을 확인해 보세요.',960,32,28,UI_WHITE,CENTER,CENTER);
@@ -541,6 +582,7 @@ const FINISHED_TABS = {
 function menuTop() { return BOOK.L.y+330; }
 // st = {character, title, count, picture, hasPrevious, hasHistory}
 function finishedScreen(st) {
+    window.gameNarration?.stop();
     uiBlurBackground(st.picture);
     uiBook(BOOK, true);
     let L = BOOK.L;
@@ -561,22 +603,26 @@ function toSpreads(pages) {
     for (let p of pages) {
         let last = spreads[spreads.length-1];
         if (p.side === 1 && last && last.title === p.title && !last.right) last.right = p.text;
-        else spreads.push({title:p.title, image:p.image, left:p.text, right:''});
+        else spreads.push({title:p.title, image:p.image, left:p.text, right:'',narrationSources:p.narrationSources});
     }
     return spreads;
 }
 function dialogueReplayScreen(spreads,index,finished) {
     let spread = spreads[index];
     readingScreen({title:spread.title, picture:spread.image, alpha:255, left:spread.left, right:spread.right,
+        narration:{key:'replay:'+index,text:[spread.left,spread.right].join(' '),sources:spread.narrationSources},
         done:true, hasPrevious:index>0, replay:true, finished:finished});
 }
 
 function mousePressed() {
+    window.gameMusic?.unlock();
+    window.gameNarration?.unlock();
     if (bookOpening !== null) return;
     if (playToolsMouse()) return;
     if (screen===11) {
         if (!picturesLoading() && uiTabHit(LOADING_START)) {
             playClick();
+            window.gameMusic?.setStage('story');
             screen=loadingReturnScreen;
             loadingReturnScreen=null;
         }
@@ -678,6 +724,9 @@ function showPauseTab() {
     return [6,7,8,9,10].includes(screen) && !listOpenedFromPause() && !listOpenedFromGame();
 }
 const PAUSE_MENU = ['게임으로 돌아가기','선택 기록 확인','처음부터 다시 시작','메인 화면으로','대화 목록'];
+function pauseItems() {
+    return PAUSE_MENU.concat(['배경음악 '+(window.gameMusic?.isEnabled()?'끄기':'켜기'),'음원 출처']);
+}
 function pauseScreen() {
     uiBlurBackground(activeGame().currentPicture());
     uiBook(BOOK, true);
@@ -685,11 +734,11 @@ function pauseScreen() {
     uiPageTitle('일시정지', L);
     uiPageSubtitle(characterInfo[selectedCharacter-1].name + '의 이야기', L);
     uiDivider(L.x+L.w/2, L.y+190, L.w-80);
-    uiMenu(PAUSE_MENU, L.x+L.w/2, L.y+250, [true,true,true,true,activeGame().getReadingHistory().length>0]);
+    uiMenu(pauseItems(), L.x+L.w/2, L.y+250, [true,true,true,true,activeGame().getReadingHistory().length>0,true,true]);
 }
 
 function pauseMousePressed() {
-    let i = uiMenuIndex(PAUSE_MENU, BOOK.L.x+BOOK.L.w/2, BOOK.L.y+250);
+    let i = uiMenuIndex(pauseItems(), BOOK.L.x+BOOK.L.w/2, BOOK.L.y+250);
     if (i === 0) {
         togglePause();
     } else if (i === 1) {
@@ -701,6 +750,10 @@ function pauseMousePressed() {
         }
     } else if (i === 4) {
         openReadingHistory();
+    } else if (i === 5) {
+        window.gameMusic?.toggle();
+    } else if (i === 6) {
+        window.open('assets/audio/credits.html','_blank','noopener');
     } else if (i === 3) {
         if (confirm('현재 진행 기록을 잃게 됩니다. 메인 화면으로 돌아갈까요?')) {
             cancelEndingRequest();
@@ -807,6 +860,8 @@ function historyMousePressed() {
 function keyPressed(event) {
     if (![27,32,37,39].includes(keyCode)) return;
     if (event && event.repeat) return false;
+    window.gameMusic?.unlock();
+    window.gameNarration?.unlock();
     if (bookOpening !== null || picturesLoading() || screen===11) return false;
     if (screen===12) {
         if (keyCode===27 || keyCode===37) closeRouteRelationships();

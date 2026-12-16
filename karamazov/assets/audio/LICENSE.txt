@@ -10,3 +10,31 @@ Download mirror: https://cc0-sounds.exi.software/collection/kenney_impactsounds/
 
 The original Ogg file is included without editing and renamed click.ogg.
 The game plays it at reduced volume.
+
+Background music: rachmaninoff-elegie.mp3
+Composition: Sergei Rachmaninoff, Morceaux de fantaisie Op.3 No.1, Elegie
+Recording production: ANDO TOWA / Classical Music Sound Library
+Source and permission: https://classical-sound.seesaa.net/article/306461078.html
+Original file: https://classical-sound.up.seesaa.net/image/Rachmaninov-Elegie.mp3
+License: Creative Commons Attribution 2.1 Japan
+License URL: https://creativecommons.org/licenses/by/2.1/jp/
+
+Background music: tchaikovsky-october.mp3
+Composition: Pyotr Ilyich Tchaikovsky, The Seasons Op.37a No.10, October (Autumn Song)
+Performance: Caela Harrison
+Producer: Ronan O'Reilly
+Source: https://archive.org/details/CaelaHarrisonOctober_Tchaikovsky_
+Original file: https://archive.org/download/CaelaHarrisonOctober_Tchaikovsky_/20081017october.mp3
+License: Creative Commons Attribution 2.5
+License URL: https://creativecommons.org/licenses/by/2.5/
+
+Both original MP3 files are included unchanged and renamed. Playback uses reduced volume,
+looping, a fade between tracks, and temporary volume reduction during click sounds.
+The pause menu links to credits.html, which displays the recordings and license links.
+
+Generated Russian narration: narration/<character>/*.wav
+Created from the project's short Russian scene cues with Google Gemini TTS.
+Model: gemini-3.8-flash-tts
+Voices: Dmitri / Charon, Ivan / Orus, Alyosha / Fenrir, Grushenka / Kore.
+The three male voices use lowered playback rate and pitch in the game.
+These files are generated project audio, not copies of the official voice demonstration recordings.

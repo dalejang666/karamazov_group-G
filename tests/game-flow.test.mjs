@@ -16,7 +16,7 @@ function harness() {
     vm.createContext(context);
     for(const name of ['ui',...names,'sketch'])vm.runInContext(fs.readFileSync(new URL(name+'.js',directory),'utf8'),context);
     const run=code=>vm.runInContext(code,context);
-    run('loadUIAssets=function(){};preload();readAreaHit=function(){return true;};uiTabHit=function(){return false;};startChoiceWriting=function(key,question,done){done();};');
+    run('loadUIAssets=function(){};preload();loadStoryPicture=function(path,done,failed){return loadImage(path,done,failed);};readAreaHit=function(){return true;};uiTabHit=function(){return false;};startChoiceWriting=function(key,question,done){done();};');
     context.readingScreen=st=>state.afterChoice.push(st);
     context.finishedScreen=()=>{};
     context.choiceScreen=st=>{state.atChoice=true;state.picture=st.picture;};
@@ -36,6 +36,35 @@ function play(h,name,letter='A') {
     }
     throw Error('Incomplete '+name);
 }
+
+test('클릭음도 전체 음량과 음소거 설정을 따른다',()=>{
+    const h=harness(),levels=[];
+    h.context.window.gameMusic={getEffectVolume:()=>0.5,duck(){}};
+    h.context.userStartAudio=()=>{};
+    h.context.sound={isLoaded:()=>true,setVolume:level=>levels.push(level),play(){}};
+    h.run('clickSound=sound;playClick();');
+    h.context.window.gameMusic.getEffectVolume=()=>0;
+    h.run('playClick();');
+    assert.deepEqual(levels,[0.3,0]);
+});
+
+test('네 인물은 타이핑 중에도 펼쳐진 두 면 전체를 같은 음성 페이지로 전달한다',()=>{
+    for(const name of names){
+        const h=harness(),game=h.run(name+'Game'),seen=new Map();let count=0;
+        h.context.readingScreen=st=>{
+            assert(st.narration?.text.length>0,name);
+            const {key,text}=st.narration;
+            if(seen.has(key))assert.equal(text,seen.get(key));else seen.set(key,text);
+            count++;
+        };
+        game.startStory();
+        for(let i=0;i<60;i++){
+            h.state.atChoice=false;game.gameScreen();if(h.state.atChoice)break;
+            game.gameMousePressed();
+        }
+        assert(count>seen.size,name+' needs repeated render frames');assert(seen.size>0);
+    }
+});
 
 test('네 인물 모두 마지막 선택 직후 결말 안내로 가고 대본 결말을 화면과 대화 목록에 노출하지 않는다',()=>{
     for(const name of names)for(const letters of ['A','B',i=>i%2?'B':'A']){
@@ -161,6 +190,22 @@ test('다른 인물의 이미지 묶음을 새로 받으면 진행률을 다시 
     complete({});assert.equal(h.run('loadingPictures'),0);
 });
 
+test('장면 이미지는 세 장씩 받고 대기 중인 파일도 전체 진행률에 포함한다',()=>{
+    const h=harness(),requests=[];
+    h.context.loadImage=(path,done,fail)=>{requests.push({path,done,fail});};
+    h.run('loadStoryPictures(["assets/1.png","assets/2.png","assets/3.png","assets/4.png","assets/5.png","assets/6.png","assets/1.png"]);');
+    assert.equal(requests.length,3);assert.equal(h.run('totalPictures'),6);
+    assert.equal(h.run('loadingPictures'),6);
+    requests[0].done({});assert.equal(requests.length,4);assert.equal(h.run('loadingPictures'),5);
+    requests[0].done({});assert.equal(h.run('loadingPictures'),5,'중복 콜백은 한 번만 계산한다');
+    h.context.console={...console,error(){}};
+    requests[1].fail(new Error('test failure'));assert.equal(requests.length,5);
+    assert.equal(h.run('failedPictures.length'),1);assert.equal(h.run('loadingPictures'),4);
+    requests[2].done({});assert.equal(requests.length,6);
+    for(const request of requests.slice(3))request.done({});
+    assert.equal(h.run('loadingPictures'),0);assert.equal(h.run('totalPictures'),6);
+});
+
 test('첫 표지를 펼치면 성경 구절이나 시작 버튼을 거치지 않고 이야기로 간다',()=>{
     const h=harness(),leaves=[],images=[];
     h.context.hit=()=>true;
@@ -193,7 +238,8 @@ test('첫 표지를 펼치면 성경 구절이나 시작 버튼을 거치지 않
 });
 
 test('인물 장면 로딩이 끝나도 구절 화면을 유지하고 시작 버튼으로 원래 화면에 들어간다',()=>{
-    const h=harness();
+    const h=harness(),musicStages=[];
+    h.context.window.gameMusic={unlock(){},followScreen(){},setStage:stage=>musicStages.push(stage)};
     h.context.background=()=>{};h.context.scale=()=>{};
     h.context.loadingBookScreen=()=>{};
     h.context.uiTabHit=()=>true;
@@ -204,9 +250,11 @@ test('인물 장면 로딩이 끝나도 구절 화면을 유지하고 시작 버
     h.run('loadingPictures=0;loadingCompleteFrames=15;draw();');
     assert.equal(h.run('screen'),11);
     assert.equal(h.run('pictureProgress'),100);
+    assert.equal(musicStages.length,0);
     h.run('mousePressed();');
     assert.equal(h.run('screen'),3);
     assert.equal(h.run('selectedCharacter'),2);
+    assert.deepEqual(musicStages,['story']);
 });
 
 test('초상화가 로딩 중이어도 첫 표지는 펼칠 수 있다',()=>{

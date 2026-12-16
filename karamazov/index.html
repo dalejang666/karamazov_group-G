@@ -11,7 +11,7 @@
 
     <title>카라마조프가의 형제들</title>
 
-    <link rel="stylesheet" type="text/css" href="style.css">
+    <link rel="stylesheet" type="text/css" href="style.css?v=20261216-sound-position">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@400;700;800&display=swap">
@@ -23,15 +23,33 @@
 
 <body>
 
+    <main id="game-stage">
+    <aside id="sound-controls" aria-label="소리 설정" data-muted="false">
+        <button id="sound-toggle" type="button" aria-label="볼륨 조절 열기" title="볼륨 조절" aria-expanded="false" aria-controls="sound-panel">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4 5 9H2v6h3l6 5Z"/><path class="sound-waves" d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/><path class="sound-cross" d="m16 9 6 6m0-6-6 6"/></svg>
+        </button>
+        <div id="sound-panel" hidden>
+            <button id="sound-mute" type="button" aria-label="음소거" aria-pressed="false" title="음소거">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4 5 9H2v6h3l6 5Z"/><path class="sound-waves" d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/><path class="sound-cross" d="m16 9 6 6m0-6-6 6"/></svg>
+            </button>
+            <input id="sound-volume" type="range" min="0" max="100" step="1" value="100" aria-label="전체 음량">
+            <output id="sound-level" for="sound-volume">100%</output>
+        </div>
+    </aside>
+    </main>
+
     <script src="ui.js?v=20261214-ending-review"></script>
-    <script src="dmitri.js?v=20261214-ending-review"></script>
-    <script src="ivan.js?v=20261214-ending-review"></script>
-    <script src="alyosha.js?v=20261214-ending-review"></script>
-    <script src="grushenka.js?v=20261214-ending-review"></script>
+    <script src="dmitri.js?v=20261216-russian"></script>
+    <script src="ivan.js?v=20261216-russian"></script>
+    <script src="alyosha.js?v=20261216-russian"></script>
+    <script src="grushenka.js?v=20261216-russian"></script>
     <script src="ending-config.js?v=20261214-ending-review"></script>
     <script src="ending-api.js?v=20261214-ending-review"></script>
 
-    <script src="sketch.js?v=20261214-reset-home"></script>
+    <script src="music.js?v=20261216-russian"></script>
+    <script src="narration.js?v=20261216-page-voices"></script>
+    <script src="volume-controls.js?v=20261216-volume-controls"></script>
+    <script src="sketch.js?v=20261216-russian"></script>
 
 </body>
 
