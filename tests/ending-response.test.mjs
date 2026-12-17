@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseEndingResponse, validateEndingAmounts, validateRequiredFacts } from '../ending-response.mjs';
+import { parseEndingResponse, validateEndingAmounts, validateRequiredFacts, validateChoiceNarration } from '../ending-response.mjs';
 
 const effects=[{scene:'C4',paragraph:1,text:'페냐에게 차분히 물었던 드미트리는 다시 찾아가 사과할 수 있었다.'},
     {scene:'C3',paragraph:2,text:'카테리나가 남긴 반환 확인증은 돈의 출처를 설명할 근거로 남았다.'}];
@@ -20,9 +20,20 @@ const sceneList=paragraphs.flatMap(p=>p.scenes);
 const plan=paragraphs.flatMap((p,i)=>p.scenes.map(scene=>({scene,paragraph:i+1})));
 
 test('실제 생성 응답의 문단 끝 글자 수 표시는 빼고 금액과 본문은 유지한다',()=>{
-    const counted=paragraphs.map((p,i)=>({...p,text:p.text+' ('+(150+i)+'자)'}));
-    assert.equal(parseEndingResponse(JSON.stringify({paragraphs:counted}),sceneList,plan),paragraphs.map(p=>p.text).join('\n\n'));
-    assert(parseEndingResponse(JSON.stringify({paragraphs:counted}),sceneList,plan).includes('1,500루블'));
+    for(const [open,close] of [['(',')'],['[',']'],['（','）'],['【','】']]){
+        const counted=paragraphs.map((p,i)=>({...p,text:p.text+' '+open+(150+i)+'자'+close}));
+        assert.equal(parseEndingResponse(JSON.stringify({paragraphs:counted}),sceneList,plan),paragraphs.map(p=>p.text).join('\n\n'));
+        assert(parseEndingResponse(JSON.stringify({paragraphs:counted}),sceneList,plan).includes('1,500루블'));
+    }
+});
+
+test('선택지의 현재형 복사와 그루셴카에게 잘못 옮긴 돈의 주체를 거부한다',()=>{
+    const dmitri={character:'드미트리',choices:[{label:'돈의 존재를 계속 숨긴다'}]};
+    assert.throws(()=>validateChoiceNarration('드미트리는 돈의 존재를 계속 숨긴다. 재판은 끝났다.',dmitri),/선택지/);
+    assert.doesNotThrow(()=>validateChoiceNarration('드미트리는 돈의 존재를 숨겨 돈의 출처를 뒷받침할 증언을 얻지 못했다.',dmitri));
+    const grushenka={character:'그루셴카',choices:[]};
+    assert.throws(()=>validateChoiceNarration('카테리나를 직접 찾아간 그루셴카는 자신이 맡겼던 돈의 문제를 꺼냈다.',grushenka),/맡긴 돈/);
+    assert.doesNotThrow(()=>validateChoiceNarration('그루셴카는 카테리나가 드미트리에게 맡긴 돈의 존재를 뒤늦게 알았다.',grushenka));
 });
 
 test('세 문단 본문을 한 번만 표시하고 선택 누락 및 다른 문단 배치를 거부한다',()=>{

@@ -47,7 +47,7 @@
         if(!best)best=group.entries.find(entry=>eligible(entry)&&(value.includes(entry.normalized)||entry.normalized.includes(value)));
         return best||null;
     }
-    function updateVolume(){if(player)player.volume=.85*(window.gameMusic?.getEffectVolume?.()??1);}
+    function updateVolume(){if(player)player.volume=window.gameMusic?.getEffectVolume?.()??1;}
     function playWanted(){
         if(!wanted||!catalogue||!unlocked)return;
         const parent=find(wanted.character,wanted.text,wanted.kind,wanted.sources);

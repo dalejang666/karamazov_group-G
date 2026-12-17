@@ -3,7 +3,17 @@ function checkNarration(text) {
     if (/(^|[\s.!?])(?:나는|내가|나를|나의|나도|나만|나에게|나에게는|내게는|내겐|우리는|우리가|우리를|우리의|우리와|우리도|우리에게)(?=\s)/.test(narration) || /(^|[\s.!?])나와\s+(함께|같이)/.test(narration)) throw new Error('대사 밖의 서술은 원작 비교문과 같은 3인칭으로 작성해야 한다.');
 }
 function cleanParagraph(text) {
-    return text.replace(/\s*[（(]\s*\d[\d,]*\s*자(?:\s*[\/／]\s*\d[\d,]*\s*자)?\s*[)）]\s*$/u,'').trim();
+    return text.replace(/\s*[（(\[【]\s*\d[\d,]*\s*자(?:\s*[\/／]\s*\d[\d,]*\s*자)?\s*[)）\]】]\s*$/u,'').trim();
+}
+
+export function validateChoiceNarration(text,payload) {
+    const compact=value=>value.replace(/\s|[.!?。]/g,'');
+    const body=compact(text);
+    for(const choice of payload.choices || []) {
+        const label=compact(choice.label || '');
+        if(label.length>=10 && body.includes(label)) throw new Error('선택지 문구를 그대로 복사하지 말고 선택이 남긴 결과를 과거형 이야기로 서술한다.');
+    }
+    if(payload.character==='그루셴카' && /그루셴카(?:는|가)[^.!?\n]{0,35}(?:자신이\s*맡(?:긴|겼던)\s*돈|카테리나에게\s*맡(?:긴|겼던)\s*돈)/.test(text)) throw new Error('카테리나가 드미트리에게 맡긴 돈의 주체를 그루셴카로 바꾸지 않는다.');
 }
 
 export function parseEndingResponse(raw, scenes, plan) {

@@ -12,7 +12,7 @@ function harness() {
         min:Math.min,max:Math.max,floor:Math.floor,ceil:Math.ceil,millis:()=>state.clock,
         loadJSON:file=>JSON.parse(fs.readFileSync(new URL(file,directory),'utf8')),
         loadImage:()=>null,textWidth:value=>String(value).length*20,confirm:()=>true,window:{}};
-    for(const name of ['push','pop','fill','noFill','stroke','noStroke','strokeWeight','rect','line','text','textAlign','textSize','textLeading','textFont','textStyle','cursor','tint','image','noTint'])context[name]=()=>{};
+    for(const name of ['push','pop','fill','noFill','stroke','noStroke','strokeWeight','rect','line','arc','text','textAlign','textSize','textLeading','textFont','textStyle','cursor','tint','image','noTint'])context[name]=()=>{};
     vm.createContext(context);
     for(const name of ['ui',...names,'sketch'])vm.runInContext(fs.readFileSync(new URL(name+'.js',directory),'utf8'),context);
     const run=code=>vm.runInContext(code,context);
@@ -405,4 +405,43 @@ test('마지막 선택 안내는 마우스를 올리지 않아도 표시한다',
     labels.length=0;
     h.run("choiceScreen({title:'마지막',picture:'',text:'요약',question:'마지막 질문',A:'첫 선택',B:'둘째 선택',endingChoices:{A:true,B:false}});");
     assert(labels.includes('이 선택 이후 결말로 이어집니다.'));
+});
+
+test('처음 숨겼다가 나중에 반환한 돈을 미리 고백한 선택으로 바꾸지 않는다',()=>{
+    const h=harness(),game=play(h,'dmitri',index=>index===1?'B':'A');
+    const payload=game.getEndingPayload();
+    assert.equal(payload.finalState.kat_knows,true);
+    assert.equal(payload.choices.find(choice=>choice.scene==='C2').choice,'B');
+    h.context.payload=payload;
+    const facts=h.run('confirmedEndingFacts(payload)');
+    assert(facts.some(text=>text.includes('처음 고백할 기회에는')));
+    assert(!facts.some(text=>text.includes('미리 고백했다')));
+});
+
+test('인물 선택 전과 이미지 로딩 중에도 reset으로 첫 화면에 돌아간다',()=>{
+    for(const [selected,screen] of [[0,1],[0,2],[1,3],[1,11]]){
+        const h=harness();
+        h.run('selectedCharacter='+selected+';screen='+screen+';loadingPictures=1;');
+        assert.equal(h.run('hasPlayTools()'),true);
+        h.context.mouseX=1866*2/3;h.context.mouseY=45*2/3;
+        assert.equal(h.run('playToolsMouse()'),true);
+        assert.equal(h.run('screen'),0);
+        assert.equal(h.run('selectedCharacter'),0);
+    }
+});
+
+test('다운로드에 실패한 이미지는 다시 받고 진행률과 실패 표시를 갱신한다',()=>{
+    const h=harness(),calls=[],pending=[];
+    h.context.loadImage=(file,done,failed)=>{calls.push(file);pending.push({done,failed});};
+    h.run('loadStoryPictures(["assets/retry.png"]);');
+    pending.shift().failed(new Error('temporary network failure'));
+    assert.equal(h.run('failedPictures.length'),1);
+    h.run('retryFailedPictures();');
+    assert.equal(calls.length,2);
+    assert.equal(h.run('failedPictures.length'),0);
+    assert.equal(h.run('loadingPictures'),1);
+    pending.shift().done({width:100,height:100});
+    assert.equal(h.run('loadingPictures'),0);
+    assert.equal(h.run('pictures["assets/retry.png"].width'),100);
+    assert.equal(h.run('pendingPicturePaths.size'),0);
 });
