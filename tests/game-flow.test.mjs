@@ -128,18 +128,107 @@ test('저장과 대본 미리보기 메뉴를 없애고 모든 작은 선택을 
     assert(!request.prompt.includes('1500~2000'));
 });
 
-test('관계도는 기존 배치에서 이름과 관계 설명 글씨만 소폭 확대한다',()=>{
-    const h=harness(),labels=[];
-    let size=0;
-    h.context.translate=()=>{};h.context.scale=()=>{};
-    h.context.textSize=value=>{size=value;};
-    h.context.text=(text,x,y)=>labels.push({text,x,y,size});
-    h.run('drawRelationship(BOOK.R)');
-    const nameLabels=labels.filter(x=>['표도르','드미트리','이반','알료샤','그루셴카'].includes(x.text));
-    assert.equal(nameLabels.length,5);
-    for(const label of nameLabels)assert(label.size>23 && label.size<=27);
-    for(const text of ['아버지','장남','차남','막내','연적','구애'])assert(labels.some(x=>x.text===text && x.size>16 && x.size<=23));
-    assert.equal(h.run('typeof relationLabel'),'undefined');
+test('인물관계 설명은 넓은 카드 안에 나누며 서로 겹치지 않고 모든 사람을 넘겨 볼 수 있다',()=>{
+    const h=harness();
+    for(let character=0;character<4;character++){
+        h.run('relationFocus='+character+';relationPage=0;');
+        const count=h.run('ROUTE_RELATIONS[relationFocus].length'),seen=[];
+        for(let page=0;page<Math.ceil(count/6);page++){
+            h.run('relationPage='+page+';');
+            const cards=h.run('relationshipCards()');
+            for(const a of cards){
+                assert(a.x>=570 && a.y>=235 && a.x+a.w<=1810 && a.y+a.h<=950);
+                assert(a.node[1].length>0 && a.node[2].length>20);
+                seen.push(a.node[0]);
+                for(const b of cards)if(a!==b)assert(a.x+a.w<=b.x || b.x+b.w<=a.x || a.y+a.h<=b.y || b.y+b.h<=a.y);
+            }
+        }
+        assert.equal(seen.length,count);assert.equal(new Set(seen).size,count);
+    }
+});
+
+test('일시정지는 다섯 메뉴만 보이고 다시 선택하기는 현재 인물의 첫 장면으로 간다',()=>{
+    const h=harness(),game=play(h,'dmitri');
+    h.run('selectedCharacter=1;screen=5;');
+    assert.deepEqual(Array.from(h.run('pauseItems()')),['게임으로 돌아가기','선택 기록 확인','처음부터 다시 선택하기','메인 화면으로','대화 목록']);
+    h.context.uiMenuIndex=()=>2;h.run('pauseMousePressed();');
+    assert.equal(h.run('selectedCharacter'),1);assert.equal(h.run('screen'),4);assert.equal(game.getChoices().length,0);
+});
+
+test('마지막 비교 페이지는 마무리하기를 누르면 책을 닫고 종료 메뉴로 간다',()=>{
+    const h=harness(),game=play(h,'dmitri');
+    h.context.uiBlurBackground=()=>{};h.context.ellipse=()=>{};h.context.openingLeaf=()=>{};
+    h.context.uiTab=()=>{};h.context.drawingContext={};
+    h.context.pairedComparisonPages=()=>[{heading:'비교',original:'원작',mine:'선택 결과'}];
+    const labels=[];h.context.uiPageLink=(label,x,y,enabled)=>{if(enabled)labels.push(label);};
+    h.run('selectedCharacter=1;screen=9;comparisonPage=0;startCover={width:1672,height:941};uiAssets.book={width:1112,height:776};comparisonScreen();');
+    assert(labels.includes('마무리하기'));assert(!labels.includes('다음 페이지'));
+    h.context.uiTabHit=()=>false;h.context.uiPageLinkHit=(x,y)=>x>1000;
+    const choices=JSON.stringify(game.getChoices());
+    h.run('comparisonMouse();');assert.equal(h.run('screen'),13);
+    h.state.clock=1400;h.run('bookClosingScreen();');assert.equal(h.run('screen'),13);
+    h.state.clock=2600;h.run('bookClosingScreen();');assert.equal(h.run('screen'),14);
+    assert.equal(JSON.stringify(game.getChoices()),choices);
+    assert(h.run('STORY_END_MENU.includes("메인화면으로 돌아가기")'));
+    assert(h.run('STORY_END_MENU.includes("인물 다시 선택하기")'));
+    h.context.uiMenuIndex=()=>3;h.run('storyEndMouse();');
+    assert.equal(h.run('screen'),6);h.context.keyCode=27;h.context.keyPressed();assert.equal(h.run('screen'),14);
+    h.context.uiMenuIndex=()=>4;h.run('storyEndMouse();');
+    assert.equal(h.run('screen'),10);h.context.keyPressed();assert.equal(h.run('screen'),14);
+    h.context.uiMenuIndex=()=>1;h.run('storyEndMouse();');
+    assert.equal(h.run('screen'),2);assert.equal(h.run('selectedCharacter'),0);
+});
+
+test('마지막 비교는 스페이스로도 마무리하고 책을 닫는 중에는 입력을 막는다',()=>{
+    const h=harness();h.context.pairedComparisonPages=()=>[{},{}];
+    h.context.constrain=(v,a,b)=>Math.max(a,Math.min(b,v));
+    h.run('selectedCharacter=1;screen=9;comparisonPage=0;');
+    h.context.keyCode=39;h.context.keyPressed();assert.equal(h.run('comparisonPage'),1);
+    h.context.keyCode=32;h.context.keyPressed();assert.equal(h.run('screen'),13);
+    h.context.keyCode=27;h.context.keyPressed();h.context.hit=()=>true;h.run('mousePressed();');
+    assert.equal(h.run('screen'),13);assert.equal(h.run('selectedCharacter'),1);
+});
+
+test('책은 뒷면을 보이며 닫히고 종료 문구는 뒷면 안에 표시한다',()=>{
+    const h=harness(),images=[],texts=[],leaves=[];
+    h.context.uiBlurBackground=()=>{};h.context.uiMenu=()=>{};h.context.uiDivider=()=>{};
+    h.context.uiPageTitle=()=>{};h.context.uiPageSubtitle=()=>{};
+    h.context.image=(...args)=>images.push(args);h.context.uiText=(...args)=>texts.push(args);
+    h.context.openingLeaf=(...args)=>leaves.push(args);
+    h.run('selectedCharacter=1;screen=13;bookClosing=0;uiAssets.book={width:1112,height:776};uiAssets.back={width:1024,height:1536};');
+    h.state.clock=1000;h.run('bookClosingScreen();');assert.equal(leaves.at(-1)[0],h.run('uiAssets.back'));
+    images.length=0;
+    h.state.clock=1500;h.run('bookClosingScreen();');
+    assert(images.some(args=>args[0]===h.run('uiAssets.back')));
+    assert(!images.some(args=>args[0]===h.run('startCover')));
+    assert(!images.some(args=>args[0]===h.run('uiAssets.book')),'종료 메뉴에 펼친 책을 한 권 더 그리지 않는다');
+    const message=texts.find(args=>args[0]==='이야기가 끝났습니다'),box=h.run('END_COVER');
+    assert(message && message[1]>box.x && message[1]<box.x+box.w && message[2]>box.y && message[2]<box.y+box.h);
+});
+
+test('일시정지 북마크 아래에는 작은 ESC 안내를 표시한다',()=>{
+    const h=harness(),labels=[];h.context.translate=()=>{};h.context.scale=()=>{};
+    h.context.uiText=(text,x,y,size)=>labels.push({text,x,y,size});
+    h.run('uiAssets.brass={width:289,height:90};uiTab(TAB_PAUSE);');
+    const pause=labels.find(x=>x.text==='일시정지'),hint=labels.find(x=>x.text==='ESC');
+    assert(hint && hint.y>pause.y && hint.size<pause.size && hint.size<=18);
+});
+
+test('캐릭터 로딩에 좌우 방향키와 스페이스 및 클릭과 ESC 안내를 표시한다',()=>{
+    const h=harness(),labels=[];h.context.uiText=value=>labels.push(String(value));h.context.uiTab=()=>{};
+    h.run('screen=11;loadingBookScreen();');
+    const text=labels.join('\n');
+    for(const phrase of ['좌우 방향키','이전 / 다음','스페이스바','다음 페이지','클릭','ESC','일시정지'])assert(text.includes(phrase));
+});
+
+test('관계도에서 다른 인물을 살펴봐도 플레이 인물과 선택은 바뀌지 않는다',()=>{
+    const h=harness(),game=play(h,'dmitri');h.run('selectedCharacter=1;screen=4;openRouteRelationships();');
+    const before=JSON.stringify(game.getChoices());
+    h.context.hit=(x,y)=>x===1405 && y===164;
+    h.run('relationshipMouse();');
+    assert.equal(h.run('relationFocus'),3);assert.equal(h.run('selectedCharacter'),1);
+    h.run('closeRouteRelationships();');
+    assert.equal(h.run('screen'),4);assert.equal(JSON.stringify(game.getChoices()),before);
 });
 
 test('일시정지에서 목록을 여러 번 오가도 멈춘 시간 전체를 애니메이션에 반영한다',()=>{

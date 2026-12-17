@@ -190,6 +190,8 @@ function draw() {
     else if (screen === 9) comparisonScreen();
     else if (screen === 10) readingHistoryScreen();
     else if (screen === 12) routeRelationshipScreen();
+    else if (screen === 13) bookClosingScreen();
+    else if (screen === 14) storyEndScreen();
     if (showPauseTab()) uiTab(TAB_PAUSE);
     drawPlayTools();
     pop();
@@ -228,10 +230,12 @@ function loadingBookScreen() {
     let quote='진실로, 진실로 너희에게 말한다.\n\n밀알 하나가 땅에 떨어져 죽지 않으면\n그대로 하나로 남지만,\n죽으면 많은 열매를 맺는다.';
     uiText(quote,L.x+L.w/2,L.y+250,28,UI_INK,CENTER,TOP);
     uiText('요한복음 12장 24절',L.x+L.w/2,L.y+520,23,UI_INK,CENTER,TOP);
-    uiText(ready ? '준비 완료' : complete ? '다시 불러와 주세요' : '불러오는 중…',R.x+R.w/2,R.y+275,32,UI_INK,CENTER,TOP);
-    uiText(pictureProgress+'%',R.x+R.w/2,R.y+350,50,UI_INK,CENTER,TOP);
+    uiText(ready ? '준비 완료' : complete ? '다시 불러와 주세요' : '불러오는 중…',R.x+R.w/2,R.y+215,32,UI_INK,CENTER,TOP);
+    uiText(pictureProgress+'%',R.x+R.w/2,R.y+285,50,UI_INK,CENTER,TOP);
+    uiText('조작 방법',R.x+R.w/2,R.y+380,30,UI_INK,CENTER,TOP);
+    uiText('좌우 방향키 (← / →): 이전 / 다음\n스페이스바 또는 ‘다음 페이지’ 클릭:\n다음 페이지로 진행\nESC: 일시정지',R.x+38,R.y+435,24,UI_INK);
     if (complete && failedPictures.length) {
-        uiText(failedPictures.length+'개 파일을 불러오지 못했습니다.',R.x+R.w/2,R.y+450,25,UI_INK,CENTER,TOP);
+        uiText(failedPictures.length+'개 파일을 불러오지 못했습니다.',R.x+R.w/2,R.y+595,22,UI_INK,CENTER,TOP);
         uiTab(LOADING_RETRY);
     }
     uiTab(LOADING_START,ready);
@@ -311,36 +315,24 @@ function storyScreen() {
     uiTab(TAB_PREV);
     uiTab(TAB_NEXT);
 }
-function relationBox(name,x,y) {
-    noStroke(); fill(65,52,40); rect(x,y,160,70,8);
-    fill(242,229,206); textSize(26); textAlign(CENTER,CENTER);
-    text(name,x+80,y+35);
-}
-// 기존 관계도를 오른쪽 면 크기에 맞춰 줄여 그린다.
 function drawRelationship(page) {
-    push();
-    translate(page.x+10, page.y+180);
-    scale((page.w-20)/640);
-    translate(-610,-200);
-    stroke(120,98,70); strokeWeight(2);
-    line(930,290,930,310); line(730,310,1130,310);
-    line(730,310,730,350); line(930,310,930,350); line(1130,310,1130,350);
-    stroke(150,80,50);
-    line(850,255,630,255); line(630,255,630,385); line(630,385,650,385);
-    stroke(140,105,50);
-    line(690,420,690,555); line(690,555,850,555);
-    line(850,555,838,548); line(850,555,838,562);
-    line(1010,255,1230,255); line(1230,255,1230,555); line(1230,555,1010,555);
-    line(1010,555,1022,548); line(1010,555,1022,562);
-    relationBox('표도르',850,220); relationBox('드미트리',650,350);
-    relationBox('이반',850,350); relationBox('알료샤',1050,350);
-    relationBox('그루셴카',850,520);
-    noStroke(); fill(UI_INK[0],UI_INK[1],UI_INK[2]); textSize(22); textAlign(CENTER,CENTER);
-    text('아버지',930,205); text('장남',730,440); text('차남',930,440);
-    text('막내',1130,440);
-    text('연적',730,235); text('구애',790,535); text('구애',1190,535);
-    pop();
+    const people=[
+        ['표도르','세 형제의 아버지. 드미트리와 재산과 구애 문제로 갈등한다.'],
+        ['드미트리','장남. 이반과 알료샤의 이복형이며 카테리나의 약혼자다.'],
+        ['이반','차남. 드미트리의 이복동생이며 알료샤와 어머니가 같다.'],
+        ['알료샤','막내. 수도원 수련생으로 형제들의 고민을 듣는다.'],
+        ['그루셴카','드미트리와 표도르의 구애를 받지만 누구와도 약속하지 않았다.']
+    ];
+    people.forEach(([name,detail],i)=>{
+        const y=page.y+175+i*107;
+        uiText(name,page.x+18,y,29,UI_INK);
+        uiTextBox(detail,page.x+175,y,page.w-195,100,23,UI_INK);
+    });
+    const r=introRelationshipLink();
+    uiText('인물별 자세히 보기',r.x+r.w/2,r.y+r.h/2,27,UI_INK,CENTER,CENTER);
+    hoverOutline(r.x,r.y,r.w,r.h);
 }
+function introRelationshipLink() { return {x:BOOK.R.x+15,y:BOOK.R.y+BOOK.R.h-83,w:BOOK.R.w-30,h:58}; }
 
 // 6. 인물 선택 화면: 왼쪽 면에 두 명, 오른쪽 면에 두 명
 function characterCards() {
@@ -631,7 +623,7 @@ function dialogueReplayScreen(spreads,index,finished) {
 function mousePressed() {
     window.gameMusic?.unlock();
     window.gameNarration?.unlock();
-    if (bookOpening !== null) return;
+    if (bookOpening !== null || bookClosing !== null) return;
     if (playToolsMouse()) return;
     if (screen===11) {
         if (!picturesLoading() && failedPictures.length && uiTabHit(LOADING_RETRY)) {
@@ -650,7 +642,9 @@ function mousePressed() {
     if (screen===0) {
         if (hit(...START_BOOK)) { bookOpening=millis(); }
     } else if (screen===1) {
-        if (uiTabHit(TAB_PREV)) screen=0;
+        const r=introRelationshipLink();
+        if (hit(r.x,r.y,r.w,r.h)) openRouteRelationships(0);
+        else if (uiTabHit(TAB_PREV)) screen=0;
         else if (uiTabHit(TAB_NEXT)) { screen=2; selectedCharacter=0; }
         else typingIndex=storyText.length;
     } else if (screen===2) {
@@ -690,6 +684,7 @@ function mousePressed() {
     else if (screen===8) newEndingMouse();
     else if (screen===9) comparisonMouse();
     else if (screen===10) readingHistoryMouse();
+    else if (screen===14) storyEndMouse();
 }
 
 
@@ -737,11 +732,12 @@ function listOpenedFromGame() {
     return (screen===6 && historyReturn===4) || (screen===10 && readingReturn===4);
 }
 function showPauseTab() {
-    return [6,7,8,9,10].includes(screen) && !listOpenedFromPause() && !listOpenedFromGame();
+    const fromEnd=(screen===6 && historyReturn===14) || (screen===10 && readingReturn===14);
+    return [6,7,8,9,10].includes(screen) && !listOpenedFromPause() && !listOpenedFromGame() && !fromEnd;
 }
-const PAUSE_MENU = ['게임으로 돌아가기','선택 기록 확인','처음부터 다시 시작','메인 화면으로','대화 목록'];
+const PAUSE_MENU = ['게임으로 돌아가기','선택 기록 확인','처음부터 다시 선택하기','메인 화면으로','대화 목록'];
 function pauseItems() {
-    return PAUSE_MENU.concat(['배경음악 '+(window.gameMusic?.isEnabled()?'끄기':'켜기'),'음원 출처']);
+    return PAUSE_MENU;
 }
 function pauseScreen() {
     uiBlurBackground(activeGame().currentPicture());
@@ -760,16 +756,12 @@ function pauseMousePressed() {
     } else if (i === 1) {
         openChoiceHistory(5);
     } else if (i === 2) {
-        if (confirm('현재 진행 기록을 지우고 처음부터 시작할까요?')) {
+        if (confirm('현재 인물의 선택을 지우고 첫 장면부터 다시 선택할까요?')) {
             activeGame().startStory();
             screen = 4;
         }
     } else if (i === 4) {
         openReadingHistory();
-    } else if (i === 5) {
-        window.gameMusic?.toggle();
-    } else if (i === 6) {
-        window.open('assets/audio/credits.html','_blank','noopener');
     } else if (i === 3) {
         if (confirm('현재 진행 기록을 잃게 됩니다. 메인 화면으로 돌아갈까요?')) {
             cancelEndingRequest();
@@ -878,11 +870,13 @@ function keyPressed(event) {
     if (event && event.repeat) return false;
     window.gameMusic?.unlock();
     window.gameNarration?.unlock();
-    if (bookOpening !== null || picturesLoading() || screen===11) return false;
+    if (bookOpening !== null || bookClosing !== null || picturesLoading() || screen===11) return false;
     if (screen===12) {
-        if (keyCode===27 || keyCode===37) closeRouteRelationships();
+        if (keyCode===27 || (keyCode===37 && relationPage===0)) closeRouteRelationships();
+        else relationPage=Math.max(0,Math.min(relationPage+(keyCode===37?-1:1),Math.ceil(ROUTE_RELATIONS[relationFocus].length/6)-1));
         return false;
     }
+    if (keyCode===27 && ((screen===6 && historyReturn===14) || (screen===10 && readingReturn===14))) { screen=14; return false; }
     if (keyCode===27) { togglePause(); return false; }
     if (screen===4 && !choiceRising() && !choiceWriting) {
         if (keyCode===37) activeGame().previousDialogue();
@@ -898,7 +892,10 @@ function keyPressed(event) {
     } else if (screen===8) {
         let last=ceil(endingPages.length/2)-1;
         endingPage=constrain(endingPage+(keyCode===37 ? -1 : 1),0,last);
-    } else if (screen===9) comparisonPage=constrain(comparisonPage+(keyCode===37 ? -1 : 1),0,pairedComparisonPages().length-1);
+    } else if (screen===9) {
+        if (keyCode!==37 && comparisonPage===pairedComparisonPages().length-1) beginStoryClose();
+        else comparisonPage=constrain(comparisonPage+(keyCode===37 ? -1 : 1),0,pairedComparisonPages().length-1);
+    }
     else if (screen===10) readingPage=constrain(readingPage+(keyCode===37 ? -1 : 1),0,readingHistory.length-1);
     else if (screen===6) historyPage=constrain(historyPage+(keyCode===37 ? -1 : 1),0,max(0,ceil(activeGame().getChoices().length/2)-1));
     return false;
@@ -1159,10 +1156,8 @@ function newEndingMouse() {
     else if (uiTabHit(TAB_COMPARE)) { comparisonPage=0; originalComparisonPage=0; screen=9; }
 }
 
-// 원작과 비교: 왼쪽 면은 원작, 오른쪽 면은 내 결말. 면마다 따로 넘긴다.
+// 원작과 내 결말을 같은 주제끼리 짝지어 넘긴다.
 const TAB_HISTORY = {label:'선택 기록', side:'L', y:212};
-const TAB_OTHER = {label:'다른 인물 선택', side:'R', y:758};
-const TAB_MAIN = {label:'메인 화면', side:'R', y:893};
 function comparisonLinks() {
     let L = BOOK.L, R = BOOK.R, y = L.y+L.h-62;
     return {lp:{x:L.x+10,y:y}, ln:{x:L.x+L.w-200,y:y}, rp:{x:R.x+10,y:y}, rn:{x:R.x+R.w-200,y:y}};
@@ -1178,18 +1173,63 @@ function comparisonScreen() {
     uiText(pair.original,L.x+20,L.y+185,ENDING_SIZE,UI_INK);
     uiText(pair.mine,R.x+20,R.y+185,ENDING_SIZE,UI_INK);
     uiPageLink('이전 페이지',k.lp.x,k.lp.y,comparisonPage>0);
-    uiPageLink('다음 페이지',k.rn.x,k.rn.y,comparisonPage<pairs.length-1);
-    uiTab(TAB_PREV); uiTab(TAB_HISTORY); uiTab(TAB_OTHER); uiTab(TAB_MAIN);
+    uiPageLink(comparisonPage===pairs.length-1?'마무리하기':'다음 페이지',k.rn.x,k.rn.y,true);
+    uiTab(TAB_PREV); uiTab(TAB_HISTORY);
 }
 
 function comparisonMouse() {
     let k=comparisonLinks(), pairs=pairedComparisonPages();
     if (uiTabHit(TAB_PREV)) screen=8;
     else if (uiPageLinkHit(k.lp.x,k.lp.y) && comparisonPage>0) comparisonPage--;
-    else if (uiPageLinkHit(k.rn.x,k.rn.y) && comparisonPage<pairs.length-1) comparisonPage++;
+    else if (uiPageLinkHit(k.rn.x,k.rn.y)) {
+        if (comparisonPage===pairs.length-1) beginStoryClose();
+        else comparisonPage++;
+    }
     else if (uiTabHit(TAB_HISTORY)) openChoiceHistory(9);
-    else if (uiTabHit(TAB_OTHER)) { selectedCharacter=0; screen=2; }
-    else if (uiTabHit(TAB_MAIN)) { selectedCharacter=0; screen=0; }
+}
+
+let bookClosing=null;
+const END_COVER={x:250,y:100,w:552,h:799};
+const END_MENU_PANEL={x:1030,y:155,w:750,h:790};
+const STORY_END_MENU=['메인화면으로 돌아가기','인물 다시 선택하기','처음부터 다시 선택하기','선택 기록 확인','대화 목록'];
+function beginStoryClose() {
+    if (bookClosing!==null) return;
+    window.gameNarration?.stop();
+    bookClosing=millis(); screen=13;
+}
+function bookClosingScreen() {
+    const t=Math.max(0,Math.min(1,(millis()-bookClosing)/1350));
+    if (t===1) { bookClosing=null; screen=14; storyEndScreen(); return; }
+    uiBlurBackground(activeGame().currentPicture());
+    const p=t*t*(3-2*t), angle=Math.PI*p;
+    const spine=960+(END_COVER.x+END_COVER.w-960)*p, y=BOOK.y+(END_COVER.y-BOOK.y)*p;
+    const w=BOOK.w/2+(END_COVER.w-BOOK.w/2)*p, h=BOOK.h+(END_COVER.h-BOOK.h)*p;
+    const edge=spine+w*Math.cos(angle), lift=58*Math.sin(angle);
+    image(uiAssets.book,spine-w,y,w,h,0,0,uiAssets.book.width/2,uiAssets.book.height);
+    if (p<0.5) openingLeaf(uiAssets.book,[uiAssets.book.width/2,0,uiAssets.book.width/2,uiAssets.book.height],spine,y,h,edge,y-lift,h+2*lift,0.35*Math.sin(angle));
+    else {
+        openingLeaf(uiAssets.back,[0,0,uiAssets.back.width,uiAssets.back.height],edge,y-lift,h+2*lift,spine,y,h,0.45*Math.sin(angle));
+    }
+}
+function storyEndScreen() {
+    uiBlurBackground(activeGame().currentPicture());
+    const b=END_COVER;
+    image(uiAssets.back,b.x,b.y,b.w,b.h);
+    uiText('이야기가 끝났습니다',b.x+b.w/2,b.y+b.h/2,32,[237,219,175],CENTER,CENTER);
+    const panel=END_MENU_PANEL,cx=panel.x+panel.w/2;
+    noStroke(); fill(25,21,18,210); rect(panel.x,panel.y,panel.w,panel.h,12);
+    uiText('이야기의 끝',cx,panel.y+70,43,UI_WHITE,CENTER,CENTER);
+    uiText(characterInfo[selectedCharacter-1].name+'의 이야기',cx,panel.y+135,25,UI_WHITE,CENTER,CENTER,170);
+    uiMenu(STORY_END_MENU,cx,panel.y+250,undefined,UI_WHITE);
+}
+function storyEndMouse() {
+    const panel=END_MENU_PANEL,i=uiMenuIndex(STORY_END_MENU,panel.x+panel.w/2,panel.y+250);
+    if (i===0 || i===1) clearPlaySession(i===0?0:2);
+    else if (i===2) {
+        const character=selectedCharacter;
+        clearPlaySession(4); selectedCharacter=character;
+    } else if (i===3) openChoiceHistory(14);
+    else if (i===4) openReadingHistory();
 }
 
 const CHARACTER_PREVIEWS = [
@@ -1209,43 +1249,51 @@ function drawCharacterPreview() {
 // 이름만 외우지 않아도 관계를 확인할 수 있도록 경로별로 구성한다.
 const ROUTE_RELATIONS = [
     [
-        ['표도르','아버지','재산 다툼과 연적'],
-        ['카테리나','약혼녀','맡긴 돈 3,000루블'],
-        ['그루셴카','마음에 둔 여인','구애'],
-        ['알료샤','이복 막내동생','고민을 털어놓음'],
-        ['이반','이복동생','형제'],
-        ['그리고리','아버지 집의 하인','어린 시절 돌봄']
+        ['표도르','아버지이자 연적','어머니의 유산을 두고 다툰다. 그루셴카에게도 구애해 아들과 경쟁한다.'],
+        ['카테리나','약혼녀','친척에게 보내 달라며 드미트리에게 3,000루블을 맡겼다. 돈과 약혼 모두 정리되지 않았다.'],
+        ['그루셴카','사랑하는 여인','드미트리와 표도르의 구애를 받는다. 아직 누구와 함께 살겠다고 약속하지 않았다.'],
+        ['알료샤','어머니가 다른 막내동생','수도원 수련생이다. 드미트리가 자신의 돈 문제와 마음을 털어놓는 상대다.'],
+        ['이반','어머니가 다른 동생','대학을 마치고 신문에 글을 쓴다. 아버지와 형 사이의 갈등을 지켜본다.'],
+        ['그리고리','아버지 집의 오랜 하인','어린 드미트리를 돌본 사람이다. 표도르의 집과 정원을 지킨다.'],
+        ['페냐','그루셴카 집의 하녀','그루셴카의 행방과 전갈을 아는 사람이다. 드미트리는 소식을 들으려 그녀를 찾는다.'],
+        ['페르호틴','권총을 맡아 둔 젊은 관리','드미트리가 담보로 맡긴 권총을 보관한다. 갑자기 돈을 들고 온 그를 의아하게 여긴다.'],
+        ['삼소노프','그루셴카를 후원한 부유한 상인','드미트리는 급히 돈을 구하려 그를 찾아간다. 그루셴카와 오래 알고 지낸 인물이다.'],
+        ['호흘라코바 부인','마을의 부유한 과부','드미트리가 돈을 빌리려고 찾아가는 지인이다. 그의 기대와 다른 해결책을 제안한다.']
     ],
     [
-        ['드미트리','이복형, 군인 출신','형제'],
-        ['알료샤','같은 어머니의 동생','생각을 나눔'],
-        ['표도르','아버지','집에 머무름'],
-        ['스메르쟈코프','하인, 이복형제라는 소문','사상을 듣고 질문함'],
-        ['카테리나','드미트리의 약혼녀','가까이 지냄']
+        ['드미트리','어머니가 다른 형','군인 출신인 장남이다. 아버지와 재산 및 그루셴카 문제로 다툰다.'],
+        ['알료샤','같은 어머니에게서 태어난 동생','수도원 수련생이다. 이반은 동생에게 신과 고통, 도덕에 관한 생각을 털어놓는다.'],
+        ['표도르','아버지','이반이 머무는 집의 주인이다. 장남 드미트리와 심하게 대립한다.'],
+        ['스메르쟈코프','집안의 하인, 이복형제라는 소문','표도르의 사생아라는 소문이 있다. 이반의 생각을 듣고 집안의 위험을 암시한다.'],
+        ['카테리나','형 드미트리의 약혼녀','이반은 그녀에게 마음이 있다. 형의 약혼과 그녀를 향한 감정 사이에 놓여 있다.'],
+        ['그리고리','아버지 집의 오랜 하인','표도르를 섬기고 집을 지킨다. 집안의 사정을 아는 또 한 사람이다.']
     ],
     [
-        ['조시마 장로','수도원의 노수도사','정신적 스승'],
-        ['드미트리','어머니가 다른 큰형','고민을 들음'],
-        ['이반','같은 어머니의 형','믿음에 관해 대화'],
-        ['그루셴카','부자의 구애를 받는 여인','서로의 마음을 들음'],
-        ['카테리나','드미트리의 약혼녀','전갈과 도움의 부탁'],
-        ['스네기료프','가난한 퇴역 대위','가족을 도우려 함'],
-        ['일류샤','스네기료프의 아들','소년들과의 관계']
+        ['조시마 장로','수도원의 노수도사이자 스승','알료샤에게 믿음과 사랑을 행동으로 옮기도록 가르친다. 삶의 방향을 정해 준 인물이다.'],
+        ['드미트리','어머니가 다른 큰형','아버지와 대립하는 군인 출신의 장남이다. 알료샤를 믿고 자신의 고민을 털어놓는다.'],
+        ['이반','같은 어머니에게서 태어난 형','신문에 글을 쓴다. 알료샤와 신앙과 고통에 관해 서로 다른 생각을 나눈다.'],
+        ['표도르','아버지','큰형 드미트리와 재산과 구애 문제로 다툰다. 수도원에서도 가족의 갈등을 드러낸다.'],
+        ['그루셴카','큰형이 사랑하는 여인','드미트리와 표도르의 구애를 받는다. 알료샤와 만나 각자의 상처와 작은 선의를 나눈다.'],
+        ['카테리나','드미트리의 약혼녀','알료샤에게 전갈과 도움을 부탁한다. 형의 말과 그녀의 기대 사이에서 판단해야 한다.'],
+        ['스네기료프','가난한 퇴역 대위','일류샤의 아버지다. 드미트리에게 모욕당한 뒤 자존심과 가족의 생계 사이에서 괴로워한다.'],
+        ['일류샤','스네기료프의 어린 아들','아버지를 아끼는 소년이다. 또래 아이들과 갈등하며 알료샤의 도움을 받는다.'],
+        ['라키틴','수도원을 드나드는 신학교 학생','알료샤를 알고 지낸다. 그루셴카와의 만남을 주선하며 그의 믿음을 시험하려 한다.']
     ],
     [
-        ['드미트리','군인 출신 청년','구애를 받음'],
-        ['표도르','드미트리의 아버지','구애를 받음'],
-        ['카테리나','드미트리의 약혼녀','서로의 뜻을 확인'],
-        ['알료샤','드미트리의 막내동생','마음을 나눔'],
-        ['무샬로비치','다섯 해 전 떠난 옛 연인','다시 연락을 기다림'],
-        ['페냐','집에서 일하는 하녀','소식과 전갈을 전함']
+        ['드미트리','자신에게 구애하는 군인 출신 청년','카테리나와 약혼한 상태다. 그루셴카를 두고 아버지와도 경쟁한다.'],
+        ['표도르','드미트리의 아버지이자 또 다른 구애자','그루셴카가 찾아오기를 기다린다. 아들과 같은 여인에게 마음을 둔다.'],
+        ['카테리나','드미트리의 약혼녀','드미트리를 사이에 두고 서로를 의식한다. 직접 마주한 말과 태도가 관계를 바꾼다.'],
+        ['알료샤','드미트리의 막내동생','수도원 수련생이다. 그루셴카와 만나 각자의 상처와 작은 선의에 관해 이야기한다.'],
+        ['무샬로비치','다섯 해 전 자신을 버린 옛 연인','폴란드인이다. 그루셴카는 오랫동안 그를 기다렸으며 다시 만날지 결정해야 한다.'],
+        ['페냐','자신의 집에서 일하는 하녀','그루셴카의 행방과 전갈을 전한다. 소식이 드미트리에게 전해지는 과정에 관여한다.'],
+        ['라키틴','친척인 신학교 학생','알료샤를 데려오겠다고 약속한다. 그루셴카는 그에게 약속한 돈을 건넨다.']
     ]
 ];
 const RELATION_BUTTON={x:1580,y:22,w:215,h:58};
 const RESET_BUTTON={x:1832,y:16,w:68,h:90};
-let relationReturn=4, relationOpenedAt=0;
+let relationReturn=4, relationOpenedAt=0, relationFocus=0, relationPage=0;
 function hasPlayTools() { return screen!==0; }
-function hasRouteRelationships() { return selectedCharacter>0 && [4,5,6,7,8,9,10,12].includes(screen); }
+function hasRouteRelationships() { return screen===12 || selectedCharacter>0 && [4,5,6,7,8,9,10,14].includes(screen); }
 function drawPlayTools() {
     if (!hasPlayTools()) return;
     push();
@@ -1263,7 +1311,8 @@ function drawPlayTools() {
     hoverOutline(RESET_BUTTON.x,RESET_BUTTON.y,RESET_BUTTON.w,RESET_BUTTON.h);
     pop();
 }
-function openRouteRelationships() {
+function openRouteRelationships(index=selectedCharacter-1) {
+    relationFocus=Math.max(0,index); relationPage=0;
     relationReturn=screen; relationOpenedAt=millis(); screen=12;
 }
 function closeRouteRelationships() {
@@ -1278,15 +1327,18 @@ function closeRouteRelationships() {
 }
 function resetPlay() {
     if (!confirm('현재 선택과 진행을 지우고 첫 메인화면으로 돌아갈까요?')) return;
+    clearPlaySession(0);
+}
+function clearPlaySession(nextScreen) {
     let game=activeGame();
     if (game) game.startStory();
     else { resetChoiceAnimation(); cancelEndingRequest(); }
     window.gameNarration?.reset();
     endingRequest=null; generatedEnding=''; endingSource='';
     endingPages=[]; comparisonPages=[];
-    bookOpening=null; loadingReturnScreen=null;
+    bookOpening=null; bookClosing=null; loadingReturnScreen=null;
     typingIndex=0; detailTypingIndex=0; photoAlpha=0;
-    selectedCharacter=0; screen=0;
+    selectedCharacter=0; screen=nextScreen;
 }
 function playToolsMouse() {
     if (!hasPlayTools()) return false;
@@ -1295,30 +1347,51 @@ function playToolsMouse() {
     if (hasRouteRelationships() && hit(RELATION_BUTTON.x,RELATION_BUTTON.y,RELATION_BUTTON.w,RELATION_BUTTON.h)) {
         playClick(); if (screen===12) closeRouteRelationships(); else openRouteRelationships(); return true;
     }
-    return screen===12;
+    if (screen===12) { relationshipMouse(); return true; }
+    return false;
 }
 function routeRelationshipScreen() {
-    uiBlurBackground(activeGame().currentPicture()); uiBook();
-    uiPageTitle('인물관계도',BOOK.L);
-    let nodes=ROUTE_RELATIONS[selectedCharacter-1];
-    let positions=[[555,300],[555,550],[555,770],[1365,300],[1365,550],[1365,770],[960,855]];
-    let cx=960,cy=550;
-    for (let i=0;i<nodes.length;i++) {
-        let [x,y]=positions[i];
-        stroke(139,112,77); strokeWeight(2); line(cx,cy,x,y);
-        let lx=cx+(x-cx)*0.52,ly=cy+(y-cy)*0.52;
-        if (y===cy) ly-=76;
-        fill(237,220,190); noStroke(); rect(lx-113,ly-22,226,44,5);
-        uiText(nodes[i][2],lx,ly,22,UI_INK,CENTER,CENTER);
+    const info=characterInfo[relationFocus];
+    uiBlurBackground(activeGame()?.currentPicture() || characterPortrait(relationFocus));
+    uiText('인물관계',130,67,42,UI_WHITE);
+    fill(235,220,192); noStroke(); rect(80,140,1760,900,12);
+    relationshipTabs().forEach((r,i)=>{
+        fill(i===relationFocus?73:211,i===relationFocus?52:191,i===relationFocus?36:160);
+        rect(r.x,r.y,r.w,r.h,5);
+        uiText(characterInfo[i].name,r.x+r.w/2,r.y+r.h/2,29,i===relationFocus?UI_WHITE:UI_INK,CENTER,CENTER);
+        hoverOutline(r.x,r.y,r.w,r.h);
+    });
+    uiCover(characterPortrait(relationFocus),130,250,400,440,255,0.18);
+    uiText(info.name,130,730,42,UI_INK);
+    uiText(info.role,130,795,25,UI_INK);
+    uiTextBox(CHARACTER_PREVIEWS[relationFocus],130,850,400,150,24,UI_INK);
+    for (const r of relationshipCards()) {
+        fill(250,242,225); noStroke(); rect(r.x,r.y,r.w,r.h,6);
+        uiText(r.node[0],r.x+22,r.y+16,33,UI_INK);
+        uiText(r.node[1],r.x+22,r.y+65,23,[120,67,39]);
+        uiTextBox(r.node[2],r.x+22,r.y+105,r.w-44,108,24,UI_INK);
     }
-    for (let i=0;i<nodes.length;i++) {
-        let [x,y]=positions[i];
-        fill(67,50,35); noStroke(); rect(x-157,y-52,314,104,8);
-        uiText(nodes[i][0],x,y-18,30,UI_WHITE,CENTER,CENTER);
-        uiText(nodes[i][1],x,y+25,21,UI_WHITE,CENTER,CENTER);
-    }
-    fill(115,64,39); noStroke(); rect(cx-117,cy-49,234,98,8);
-    uiText(characterInfo[selectedCharacter-1].name,cx,cy,33,UI_WHITE,CENTER,CENTER);
+    const pages=Math.ceil(ROUTE_RELATIONS[relationFocus].length/6),nav=relationshipNavigation();
+    uiText((relationPage+1)+' / '+pages,1190,992,23,UI_INK,CENTER,CENTER);
+    relationshipPageButton('이전',nav.prev,relationPage>0);
+    relationshipPageButton('다음',nav.next,relationPage<pages-1);
+}
+function relationshipTabs() { return characterInfo.map((info,i)=>({x:130+i*425,y:164,w:400,h:54})); }
+function relationshipCards() {
+    return ROUTE_RELATIONS[relationFocus].slice(relationPage*6,relationPage*6+6).map((node,i)=>({x:600+Math.floor(i/3)*610,y:245+i%3*235,w:570,h:216,node}));
+}
+function relationshipNavigation() { return {prev:{x:600,y:965,w:190,h:54},next:{x:1590,y:965,w:190,h:54}}; }
+function relationshipPageButton(label,r,enabled) {
+    if (!enabled) return;
+    uiText(label,r.x+r.w/2,r.y+r.h/2,27,UI_INK,CENTER,CENTER);
+    hoverOutline(r.x,r.y,r.w,r.h);
+}
+function relationshipMouse() {
+    const tabs=relationshipTabs(),index=tabs.findIndex(r=>hit(r.x,r.y,r.w,r.h));
+    if (index>=0) { playClick(); relationFocus=index; relationPage=0; return; }
+    const nav=relationshipNavigation(),last=Math.ceil(ROUTE_RELATIONS[relationFocus].length/6)-1;
+    if (relationPage>0 && hit(nav.prev.x,nav.prev.y,nav.prev.w,nav.prev.h)) { playClick(); relationPage--; }
+    else if (relationPage<last && hit(nav.next.x,nav.next.y,nav.next.w,nav.next.h)) { playClick(); relationPage++; }
 }
 
 function endingOutline(character) {
