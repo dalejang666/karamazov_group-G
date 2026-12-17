@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseEndingResponse, validateEndingAmounts, validateRequiredFacts, validateChoiceNarration } from '../ending-response.mjs';
+import { parseEndingResponse, validateEndingAmounts, validateRequiredFacts, validateChoiceNarration, endingFactInstructions } from '../ending-response.mjs';
 
 const effects=[{scene:'C4',paragraph:1,text:'페냐에게 차분히 물었던 드미트리는 다시 찾아가 사과할 수 있었다.'},
     {scene:'C3',paragraph:2,text:'카테리나가 남긴 반환 확인증은 돈의 출처를 설명할 근거로 남았다.'}];
@@ -34,6 +34,36 @@ test('선택지의 현재형 복사와 그루셴카에게 잘못 옮긴 돈의 �
     const grushenka={character:'그루셴카',choices:[]};
     assert.throws(()=>validateChoiceNarration('카테리나를 직접 찾아간 그루셴카는 자신이 맡겼던 돈의 문제를 꺼냈다.',grushenka),/맡긴 돈/);
     assert.doesNotThrow(()=>validateChoiceNarration('그루셴카는 카테리나가 드미트리에게 맡긴 돈의 존재를 뒤늦게 알았다.',grushenka));
+});
+
+test('실제로 생성된 위탁금 주체 역전과 잘못된 도구 표기를 거부한다',()=>{
+    const payload={character:'드미트리',choices:[]};
+    const invalid=[
+        '드미트리는 카테리나에게 맡긴 1,500루블을 주머니에 숨긴 채 남겨 두었다.',
+        '드미트리가 맡긴 돈을 카테리나가 보관했다.',
+        '카테리나가 그루셴카에게 맡긴 돈은 3,000루블이었다.',
+        '페냐를 만나 구글공이를 집어 들었다가 다시 내려놓았다.'
+    ];
+    for(const text of invalid)assert.throws(()=>validateChoiceNarration(text,payload),/맡긴|절굿공이/);
+    const valid=[
+        '카테리나가 드미트리에게 맡긴 돈은 3,000루블이었다.',
+        '드미트리는 카테리나가 맡긴 돈 중 남은 1,500루블을 숨겼다.',
+        '드미트리는 카테리나에게 남겨 둔 돈을 돌려주었다.',
+        '드미트리는 구리 절굿공이를 내려놓고 돌아섰다.'
+    ];
+    for(const text of valid)assert.doesNotThrow(()=>validateChoiceNarration(text,payload));
+});
+
+test('그루셴카의 돈으로 설명한 부정문도 다시 생성하고 올바른 위탁 관계는 허용한다',()=>{
+    const payload={character:'그루셴카',choices:[]};
+    assert.throws(()=>validateChoiceNarration('카테리나가 맡긴 돈은 그루셴카가 빌린 돈이 아니었다.',payload),/맡긴/);
+    assert.doesNotThrow(()=>validateChoiceNarration('그루셴카는 카테리나와 지난 모욕에 관해 이야기했다.',payload));
+    assert.doesNotThrow(()=>validateChoiceNarration('카테리나가 드미트리에게 맡긴 돈의 반환 기록을 그루셴카도 확인했다.',payload));
+});
+
+test('위탁금 설명이 필요하지 않은 인물에게 드미트리의 액수를 지시하지 않는다',()=>{
+    for(const character of ['이반','알료샤','그루셴카'])assert(!/1,500|3,000/.test(endingFactInstructions({character})));
+    assert(endingFactInstructions({character:'드미트리'}).includes('맡긴 사람은 카테리나'));
 });
 
 test('세 문단 본문을 한 번만 표시하고 선택 누락 및 다른 문단 배치를 거부한다',()=>{

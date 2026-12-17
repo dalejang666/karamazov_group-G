@@ -6,13 +6,27 @@ function cleanParagraph(text) {
     return text.replace(/\s*[（(\[【]\s*\d[\d,]*\s*자(?:\s*[\/／]\s*\d[\d,]*\s*자)?\s*[)）\]】]\s*$/u,'').trim();
 }
 
+export function endingFactInstructions(payload) {
+    const rules=['사물 이름과 금액은 해당 경로의 참고 대본에 있는 정확한 표기를 유지한다. 자료에 없는 사물이나 금액을 덧붙이지 않는다.'];
+    if(payload.character==='드미트리')rules.push(
+        '위탁금의 관계: 맡긴 사람은 카테리나, 보관과 송금을 맡은 사람은 드미트리다. 원금 3,000루블 중 남겨 둔 몫이 1,500루블이다. 돈의 출처를 말할 때 두 이름을 직접 적어 방향을 분명히 한다. 카테리나에게 돌려주는 행위는 반환이다.',
+        '구리 도구의 정확한 표기는 절굿공이다. 조사까지 붙인 예는 절굿공이를, 절굿공이로다. 비슷하게 생긴 다른 단어를 만들지 않는다.');
+    if(payload.character==='그루셴카')rules.push('그루셴카와 카테리나의 대목은 모욕에 대한 사과와 두 사람의 관계를 중심으로 쓴다. 위탁금은 카테리나가 드미트리에게 맡긴 돈이다. 그루셴카 본인의 빚이나 송금으로 바꾸거나 불필요한 금전 해명을 덧붙이지 않는다.');
+    return rules.join('\n');
+}
+
 export function validateChoiceNarration(text,payload) {
     const compact=value=>value.replace(/\s|[.!?。]/g,'');
     const body=compact(text);
     for(const choice of payload.choices || []) {
         const label=compact(choice.label || '');
-        if(label.length>=10 && body.includes(label)) throw new Error('선택지 문구를 그대로 복사하지 말고 선택이 남긴 결과를 과거형 이야기로 서술한다.');
+        if(label.length>=10 && body.includes(label)) throw new Error('선택지 문구 "'+choice.label+'"를 그대로 복사하지 말고 선택이 남긴 결과를 과거형 이야기로 서술한다.');
     }
+    if (/카테리나에게(?:(?:남은|그의|그|자신의))?(?:(?:돈|[\d,]+루블)(?:을|를)?)?맡(?:긴|겼|겨)/.test(body)
+        || /드미트리(?:가|는)(?:자신의?)?맡(?:긴|겼던)(?:돈|[\d,]+루블)/.test(body)
+        || /카테리나(?:가|는)그루셴카에게(?:[^.!?\n]{0,20})맡(?:긴|겼|겨)/.test(text.replace(/\s/g,''))) throw new Error('카테리나가 드미트리에게 맡긴 돈이다. 맡긴 사람과 보관한 사람을 뒤바꾸지 말고, 돌려주는 행위는 반환이라고 쓴다.');
+    if (/구글공이|절구공이/.test(body)) throw new Error('구리 도구의 이름은 절굿공이다. 절굿공이를 또는 절굿공이로처럼 정확한 표기로 새로 작성한다.');
+    if (/그루셴카(?:가|는)(?:카테리나에게서?)?빌(?:린|렸던)돈/.test(body)) throw new Error('카테리나가 드미트리에게 맡긴 돈을 그루셴카가 빌린 돈으로 설명하지 않는다. 두 여인의 관계를 다루며 불필요한 금전 해명은 덧붙이지 않는다.');
     if(payload.character==='그루셴카' && /그루셴카(?:는|가)[^.!?\n]{0,35}(?:자신이\s*맡(?:긴|겼던)\s*돈|카테리나에게\s*맡(?:긴|겼던)\s*돈)/.test(text)) throw new Error('카테리나가 드미트리에게 맡긴 돈의 주체를 그루셴카로 바꾸지 않는다.');
 }
 

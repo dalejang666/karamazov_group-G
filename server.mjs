@@ -14,7 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { replayEndingRequest } from './ending-replay.mjs';
-import { parseEndingResponse, validateEndingAmounts, validateRequiredFacts, validateChoiceNarration } from './ending-response.mjs';
+import { parseEndingResponse, validateEndingAmounts, validateRequiredFacts, validateChoiceNarration, endingFactInstructions } from './ending-response.mjs';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 
@@ -155,7 +155,9 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 async function generateEnding(prompt, lengthTarget, payload, paragraphPlan, requiredFacts) {
     let lastError = null;
     const scenes=payload.choices.map(choice=>choice.scene);
-    let nextPrompt=prompt;
+    const factInstructions=endingFactInstructions(payload);
+    const checkedPrompt=prompt+'\n\n'+factInstructions;
+    let nextPrompt=checkedPrompt;
     for (const model of MODELS) {
         for (let attempt = 1; attempt <= 3; attempt++) {
             try {
@@ -163,7 +165,7 @@ async function generateEnding(prompt, lengthTarget, payload, paragraphPlan, requ
                 let text;
                 try { text=parseEndingResponse(raw,scenes,paragraphPlan); validateEndingAmounts(text,payload); validateRequiredFacts(text,requiredFacts); validateChoiceNarration(text,payload); }
                 catch (error) {
-                    nextPrompt=prompt+'\n\n직전 응답 검토 결과: '+error.message+' paragraphs 세 개 안에 완성된 본문 text와 scenes를 넣고 '+scenes.join(', ')+'를 빠짐없이 연결하라. 같은 문장을 복사하지 말고 해당 선택의 고유한 영향을 본문으로 써라. JSON을 다시 작성하라.';
+                    nextPrompt=checkedPrompt+'\n\n직전 응답 검토 결과: '+error.message+' 아래 초안의 오류를 고치되 선택의 결과와 세 문단 배치는 유지하라. 이미 줄인 초안을 다시 장황하게 늘리지 말고 '+lengthTarget.min+'~'+lengthTarget.max+'자 안에서 완성하라. 선택지의 현재형을 복사하지 말고 과거형으로 서술한다. paragraphs 세 개 안에 본문 text와 scenes를 넣고 '+scenes.join(', ')+'를 빠짐없이 연결하라.\n수정할 직전 초안 JSON:\n'+raw;
                     throw new GeminiError('coverage',0,error.message);
                 }
                 if (text.length<lengthTarget.min || text.length>lengthTarget.max) {
@@ -171,7 +173,8 @@ async function generateEnding(prompt, lengthTarget, payload, paragraphPlan, requ
                     nextPrompt=[
                         '아래 결말 초안의 길이를 조정하는 한국어 소설 편집자다. 인물의 선택과 사건을 바꾸지 말고 3인칭의 자연스러운 세 문단으로 고쳐라.',
                         '현재 본문 '+text.length+'자를 목표 '+lengthTarget.target+'자, 허용 '+lengthTarget.min+'~'+lengthTarget.max+'자로 맞춘다. '+adjustment+' 각 문단은 약 '+Math.round(lengthTarget.target/3)+'자다. scenes는 내부 목록이며 분량에서 제외한다.',
-                        '각 선택의 영향과 마지막 처지를 유지하고, 같은 행동을 되풀이하지 않는다. 새로운 사건이나 원작 결말을 끼워 넣지 않는다.',
+                        '각 선택의 영향과 마지막 처지를 유지하고, 같은 행동을 되풀이하지 않는다. 새로운 사건이나 원작 결말을 끼워 넣지 않는다. 선택지의 현재형 문구를 그대로 복사하지 말고 선택이 남긴 결과를 과거형으로 쓴다.',
+                        factInstructions,
                         '필수 사실 문장은 지정된 문단에 그대로 남긴다: '+JSON.stringify(requiredFacts),
                         '선택 자료: '+JSON.stringify(payload.choices.map(c=>({scene:c.scene,action:c.label,effectHint:c.effectHint}))),
                         '출력은 {"paragraphs":[{"text":"완성된 본문", "scenes":["반영한 장면 번호"]}]} 형식이다. paragraphs 세 개와 모든 선택의 scenes 연결을 유지하라. 본문 외의 해설은 쓰지 않는다.',
