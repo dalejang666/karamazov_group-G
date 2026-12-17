@@ -10,6 +10,7 @@ let uiCache = {};
 
 function loadUIAssets() {
     uiAssets.book = loadImage('assets/ui/book_open.png');
+    uiAssets.back = loadImage('assets/ui/book_back.png');
     uiAssets.brass = loadImage('assets/ui/bookmark_tab.png');
     uiAssets.blue = loadImage('assets/ui/bookmark_tab_history.png');
     uiAssets.plate = loadImage('assets/ui/scene_name_plate.png');
@@ -274,6 +275,7 @@ function uiTab(t, enabled = true) {
     let tx = t.side === 'L' ? r.x + 108 : r.x + 10;
     let fit = uiTabLabel(t.label, TAB_TEXT_W);
     uiText(fit.text, tx + TAB_TEXT_W / 2, r.y + r.h / 2 - 2, fit.size, UI_WHITE, CENTER, CENTER, enabled ? 255 : 120);
+    if (t.label==='일시정지') uiText('ESC',tx+TAB_TEXT_W/2,r.y+r.h+12,16,UI_WHITE,CENTER,CENTER,enabled?230:120);
     if (hovered) cursor(HAND);
 }
 function uiTabHit(t) {
@@ -290,13 +292,13 @@ function uiMenuIndex(items, cx, top) {
     return -1;
 }
 // enabled: 항목별 사용 가능 여부 (생략하면 모두 가능)
-function uiMenu(items, cx, top, enabled) {
+function uiMenu(items, cx, top, enabled, col = UI_INK) {
     let hover = uiMenuIndex(items, cx, top);
     if (hover >= 0 && enabled && !enabled[hover]) hover = -1;
     items.forEach(function(label, i) {
         let on = !enabled || enabled[i];
         let alpha = !on ? 60 : hover < 0 ? 230 : hover === i ? 255 : 110;
-        uiText(label, cx, top + i * MENU_GAP + MENU_H / 2, 34, UI_INK, CENTER, CENTER, alpha);
+        uiText(label, cx, top + i * MENU_GAP + MENU_H / 2, 34, col, CENTER, CENTER, alpha);
         if (hover === i) uiKeys(label, cx, top + i * MENU_GAP + MENU_H / 2, 34);
         if (on) clickTargets.push({x: cx - MENU_W / 2, y: top + i * MENU_GAP, w: MENU_W, h: MENU_H});
     });
