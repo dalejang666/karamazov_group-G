@@ -65,14 +65,17 @@ let failedPictures = [];
 let loadingReturnScreen = null;
 let pictureQueue = [];
 let activePictureLoads = 0;
+let pendingPicturePaths = new Set();
 const LOADING_START = {label:'시작하기', side:'R', y:893};
+const LOADING_RETRY = {label:'다시 불러오기', side:'R', y:758};
 
 function picturesLoading() {
     return loadingPictures>0 || (totalPictures>0 && loadingCompleteFrames<15);
 }
 
 function loadStoryPicture(path, done, failed) {
-    return fetch(path).then(response=>{
+    const signal=typeof AbortSignal!=='undefined' && AbortSignal.timeout ? AbortSignal.timeout(45000) : undefined;
+    return fetch(path,{signal}).then(response=>{
         if (!response.ok) throw new Error('이미지 응답: '+response.status);
         return response.blob();
     }).then(blob=>{
@@ -95,6 +98,7 @@ function pumpPictureQueue() {
         const finish=(img,error)=>{
             if (finished) return;
             finished=true;
+            pendingPicturePaths.delete(path);
             activePictureLoads--;
             loadingPictures--;
             if (error) {
@@ -109,17 +113,21 @@ function pumpPictureQueue() {
 }
 
 function loadStoryPictures(paths) {
-    let pending=[...new Set(paths)].filter(path=>!Object.prototype.hasOwnProperty.call(pictures,path));
+    let pending=[...new Set(paths)].filter(path=>!pictures[path] && !pendingPicturePaths.has(path));
     if (!pending.length) return;
     if (loadingPictures===0) {
         totalPictures=0;
         pictureProgress=0;
         loadingCompleteFrames=0;
+        failedPictures=[];
     }
     loadingPictures+=pending.length;
     totalPictures+=pending.length;
-    for (let path of pending) { pictures[path]=null;pictureQueue.push(path); }
+    for (let path of pending) { pictures[path]=null;pendingPicturePaths.add(path);pictureQueue.push(path); }
     pumpPictureQueue();
+}
+function retryFailedPictures() {
+    if (loadingPictures===0 && failedPictures.length) loadStoryPictures(failedPictures.slice());
 }
 function setup() {
     createCanvas(1280, 720);
@@ -160,11 +168,13 @@ function draw() {
     if (screen===11 || (picturesLoading() && screen===3 && selectedCharacter>0)) {
         if (screen!==11) { loadingReturnScreen=screen; screen=11; }
         loadingBookScreen();
+        drawPlayTools();
         pop();
         return;
     }
     if (picturesLoading() && screen!==0) {
         uiText('불러오는 중… '+pictureProgress+'%',960,540,36,UI_WHITE,CENTER,CENTER);
+        drawPlayTools();
         pop();
         return;
     }
@@ -213,13 +223,17 @@ function mainScreen() {
 }
 function loadingBookScreen() {
     uiBook();
-    let L=BOOK.L, R=BOOK.R, ready=!picturesLoading();
+    let L=BOOK.L, R=BOOK.R, complete=!picturesLoading(), ready=complete && failedPictures.length===0;
     // 원작 첫머리의 요한복음 12:24. 러시아어 원문을 직접 옮겼다.
     let quote='진실로, 진실로 너희에게 말한다.\n\n밀알 하나가 땅에 떨어져 죽지 않으면\n그대로 하나로 남지만,\n죽으면 많은 열매를 맺는다.';
     uiText(quote,L.x+L.w/2,L.y+250,28,UI_INK,CENTER,TOP);
     uiText('요한복음 12장 24절',L.x+L.w/2,L.y+520,23,UI_INK,CENTER,TOP);
-    uiText(ready ? '준비 완료' : '불러오는 중…',R.x+R.w/2,R.y+275,32,UI_INK,CENTER,TOP);
+    uiText(ready ? '준비 완료' : complete ? '다시 불러와 주세요' : '불러오는 중…',R.x+R.w/2,R.y+275,32,UI_INK,CENTER,TOP);
     uiText(pictureProgress+'%',R.x+R.w/2,R.y+350,50,UI_INK,CENTER,TOP);
+    if (complete && failedPictures.length) {
+        uiText(failedPictures.length+'개 파일을 불러오지 못했습니다.',R.x+R.w/2,R.y+450,25,UI_INK,CENTER,TOP);
+        uiTab(LOADING_RETRY);
+    }
     uiTab(LOADING_START,ready);
 }
 function bookOpeningScreen() {
@@ -620,7 +634,9 @@ function mousePressed() {
     if (bookOpening !== null) return;
     if (playToolsMouse()) return;
     if (screen===11) {
-        if (!picturesLoading() && uiTabHit(LOADING_START)) {
+        if (!picturesLoading() && failedPictures.length && uiTabHit(LOADING_RETRY)) {
+            playClick(); retryFailedPictures();
+        } else if (!picturesLoading() && failedPictures.length===0 && uiTabHit(LOADING_START)) {
             playClick();
             window.gameMusic?.setStage('story');
             screen=loadingReturnScreen;
@@ -922,15 +938,17 @@ function confirmedEndingFacts(payload) {
     let s=payload.finalState, facts=[];
     if (payload.character==='드미트리') {
         facts.push(s.breakup==='direct'?'드미트리는 카테리나를 직접 만나 결별의 뜻을 말했다. 약혼을 유지하겠다고 말한 것이 아니다.':'드미트리는 알료샤에게 결별의 뜻을 전해 달라고 부탁했다.');
-        facts.push(s.kat_knows?'남겨 둔 1,500루블의 존재를 카테리나에게 미리 고백했다.':'처음 고백할 기회에는 남겨 둔 1,500루블을 숨겼다. 이후 반환하거나 수사에서 설명한 일까지 없애거나 끝까지 숨겼다고 단정하지 않는다.');
+        facts.push(payload.choices.some(choice=>choice.scene==='C2' && choice.choice==='A')?'남겨 둔 1,500루블의 존재를 카테리나에게 미리 고백했다.':'처음 고백할 기회에는 남겨 둔 1,500루블을 숨겼다. 이후 반환하거나 수사에서 설명한 일까지 없애거나 끝까지 숨겼다고 단정하지 않는다.');
         facts.push(s.money_returned?'카테리나에게 1,500루블을 반환하고 확인서를 남겼다. 남은 빚은 1,500루블이다.':'카테리나에게 돈을 반환하지 않아 빚 3,000루블이 남았다.');
         facts.push(s.murder?'표도르는 스메르쟈코프에게 살해되었다. 드미트리가 직접 살해한 것이 아니다.':'표도르는 살아 있고 살인 사건과 살인 재판은 없다. 이 사실을 본문에서 분명히 말한다.');
         if (payload.fixedEnding.id==='END_CONVICTED') facts.push('유죄 평결은 드미트리가 실제로 저지르지 않은 부친 살해 혐의에 대한 것이다. 그리고리 폭행이나 빚 때문에 부친 살해죄 유죄를 받은 것처럼 인과관계를 바꾸지 않는다. 수사와 재판에서 남은 돈의 출처를 해명하지만 믿음을 얻지 못한다. 이 점을 본문에 분명히 쓴다.');
+        if (payload.fixedEnding.id==='END_CONVICTED') facts.push('마지막 문단은 재판 이전 모크로예의 만남으로 되돌아가지 않는다. 평결 뒤 병원으로 옮겨진 처지와 그루셴카와의 관계를 정리한다. 탈주는 실행 완료가 아니라 논의된 계획이다.');
         facts.push(s.grigory_injured?'드미트리는 그리고리를 다치게 했다. 구조 여부는 선택 결과를 따른다.':'그리고리는 다치지 않았다.');
     } else if (payload.character==='이반' && s.I2==='B') facts.push('이반이 마을에 남아 위험을 막았으므로 표도르와 그리고리는 무사하다. 살인 고백, 체포와 살인 재판을 만들지 않는다.');
     else if (payload.character==='그루셴카') {
         facts.push(s.travel?'그루셴카는 모크로예에 가서 옛 연인을 직접 만났다.':'그루셴카는 모크로예에 가지 않고 옛 연인을 만나지 않았다.');
         facts.push(s.murder?'표도르가 살해되고 드미트리가 체포되었다. 그루셴카가 살해한 것이 아니다.':'표도르와 그리고리는 무사하다. 살인 심문과 살인 재판을 만들지 않는다.');
+        facts.push('카테리나가 드미트리에게 친척에게 보내 달라며 맡긴 돈이지 그루셴카가 카테리나에게 맡긴 돈이 아니다. 그루셴카와 카테리나 사이의 새로운 금전 거래를 만들지 않는다.');
     }
     return facts;
 }
@@ -950,6 +968,7 @@ function requiredEndingFacts(payload) {
         if (!s.murder) facts.push({paragraph:1,text:'표도르는 살아 있었고 살인 사건은 일어나지 않았다.'});
         if (payload.fixedEnding.id==='END_CONVICTED') {
             facts.push({paragraph:2,text:'실제 살해범은 스메르쟈코프였지만 드미트리는 부친 살해 혐의로 유죄 평결을 받았다.'});
+            facts.push({paragraph:3,text:'판결 뒤 드미트리는 열병으로 병원에 옮겨졌다.'});
         }
     } else if (payload.character==='이반' && s.I2==='B') facts.push({paragraph:1,text:'표도르와 그리고리는 무사했다.'});
     else if (payload.character==='그루셴카' && !s.murder) facts.push({paragraph:1,text:'그날 밤 살인 사건은 일어나지 않았다.'});
@@ -982,6 +1001,7 @@ function makeEndingRequest(payload) {
         '작은 선택도 생략하지 말고 모든 scene의 고유한 영향을 해당 문단 text에 담는다. 서로 연결된 선택은 한 문장으로 묶어도 된다. 행동의 단순 나열 대신 남은 증거, 상대의 반응, 도움과 거리감, 돈과 책임이 어떻게 달라졌는지 보여 준다.',
         'confirmedFacts와 fixedEnding의 사건 및 마지막 도착점은 반드시 지킨다. 아직 남은 빚과 이미 반환한 돈, 계획과 실행 완료, 심리 연기와 무죄를 구별한다. 마지막 문단은 인물이 어떤 처지와 관계로 남는지 분명히 마무리한다.',
         '선택하지 않은 행동과 건너뛴 장면을 끼워 넣지 않는다. 원작의 살인이 없는 경로에 살인이나 재판을 만들지 않는다. 입력의 action과 정반대 행동을 했다고 쓰지 않는다. 수식어와 교훈, 장황한 내면 독백, 선택 번호와 제작 설명은 쓰지 않는다.',
+        '선택지의 현재형 문구를 그대로 복사하지 않는다. 전체를 원작 비교문과 같은 과거형 서술로 쓰고, 마지막 문단은 앞선 장면으로 되돌아가지 말고 fixedEnding의 최종 처지와 이후 관계를 마무리한다.',
         '아래 JSON은 참고 자료다. consequence와 fixedEnding에 남아 있는 나는, 내가, 내, 우리는 대본 속 화자의 말투이며 답변의 문체가 아니다. 그 문장을 그대로 복사하지 말고 인물의 이름이나 그 또는 그녀를 주어로 다시 서술한다.',
         JSON.stringify(material,null,2),
         '다음 문장은 실제 검토에서 혼동이 생긴 돈의 액수, 생존 및 판결을 분명히 하기 위한 사실 문장이다. 지정된 문단에 한 글자도 바꾸지 않고 정확히 한 번 포함하고 주변 문장은 자연스럽게 이어 쓴다. 이 문장도 전체 본문 분량에 포함한다. 카테리나의 돈은 친척에게 보내 달라며 맡긴 돈이지 단순히 빌린 돈이 아니다. '+JSON.stringify(requiredFacts),
@@ -1021,7 +1041,7 @@ async function requestAIEnding() {
     } catch (error) {
         if (currentRequest !== requestNumber) return;
         endingStatus = 'error';
-        endingError = '결말 생성에 실패했습니다. 잠시 후 다시 시도하세요.';
+        endingError = error && error.message ? error.message : '결말 생성에 실패했습니다. 잠시 후 다시 시도하세요.';
         console.error(error);
     }
 }
@@ -1222,14 +1242,17 @@ const ROUTE_RELATIONS = [
 const RELATION_BUTTON={x:1580,y:22,w:215,h:58};
 const RESET_BUTTON={x:1832,y:16,w:68,h:90};
 let relationReturn=4, relationOpenedAt=0;
-function hasPlayTools() { return selectedCharacter>0 && [4,5,6,7,8,9,10,12].includes(screen); }
+function hasPlayTools() { return screen!==0; }
+function hasRouteRelationships() { return selectedCharacter>0 && [4,5,6,7,8,9,10,12].includes(screen); }
 function drawPlayTools() {
     if (!hasPlayTools()) return;
     push();
-    fill(37,29,24,220); stroke(181,151,106); strokeWeight(2);
-    rect(RELATION_BUTTON.x,RELATION_BUTTON.y,RELATION_BUTTON.w,RELATION_BUTTON.h,6);
-    uiText(screen===12?'돌아가기':'인물관계도',1687,51,26,UI_WHITE,CENTER,CENTER);
-    hoverOutline(RELATION_BUTTON.x,RELATION_BUTTON.y,RELATION_BUTTON.w,RELATION_BUTTON.h);
+    if (hasRouteRelationships()) {
+        fill(37,29,24,220); stroke(181,151,106); strokeWeight(2);
+        rect(RELATION_BUTTON.x,RELATION_BUTTON.y,RELATION_BUTTON.w,RELATION_BUTTON.h,6);
+        uiText(screen===12?'돌아가기':'인물관계도',1687,51,26,UI_WHITE,CENTER,CENTER);
+        hoverOutline(RELATION_BUTTON.x,RELATION_BUTTON.y,RELATION_BUTTON.w,RELATION_BUTTON.h);
+    }
     fill(37,29,24,220); noStroke(); rect(RESET_BUTTON.x,RESET_BUTTON.y,RESET_BUTTON.w,RESET_BUTTON.h,8);
     noFill(); stroke(244,230,201); strokeWeight(3);
     arc(1866,45,35,35,-Math.PI*0.8,Math.PI*0.8);
@@ -1253,16 +1276,21 @@ function closeRouteRelationships() {
 }
 function resetPlay() {
     if (!confirm('현재 선택과 진행을 지우고 첫 메인화면으로 돌아갈까요?')) return;
-    activeGame().startStory();
+    let game=activeGame();
+    if (game) game.startStory();
+    else { resetChoiceAnimation(); cancelEndingRequest(); }
+    window.gameNarration?.reset();
     endingRequest=null; generatedEnding=''; endingSource='';
     endingPages=[]; comparisonPages=[];
     bookOpening=null; loadingReturnScreen=null;
+    typingIndex=0; detailTypingIndex=0; photoAlpha=0;
     selectedCharacter=0; screen=0;
 }
 function playToolsMouse() {
-    if (!hasPlayTools() || picturesLoading()) return false;
+    if (!hasPlayTools()) return false;
     if (hit(RESET_BUTTON.x,RESET_BUTTON.y,RESET_BUTTON.w,RESET_BUTTON.h)) { playClick(); resetPlay(); return true; }
-    if (hit(RELATION_BUTTON.x,RELATION_BUTTON.y,RELATION_BUTTON.w,RELATION_BUTTON.h)) {
+    if (picturesLoading()) return false;
+    if (hasRouteRelationships() && hit(RELATION_BUTTON.x,RELATION_BUTTON.y,RELATION_BUTTON.w,RELATION_BUTTON.h)) {
         playClick(); if (screen===12) closeRouteRelationships(); else openRouteRelationships(); return true;
     }
     return screen===12;

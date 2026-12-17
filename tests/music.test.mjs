@@ -22,7 +22,7 @@ test('처음 누르기 전에는 무음이며 엘레지로 시작하고 두 음�
     h.tick(50);assert.equal(title.volume,0);
     h.music.unlock();h.tick(60);
     assert(title.src.includes('rachmaninoff-elegie'));assert(!title.paused);assert(story.paused);
-    assert(title.volume<=0.28 && title.volume>0.279);assert.equal(title.plays,1);
+    assert(title.volume<=0.45 && title.volume>0.449);assert.equal(title.plays,1);
 });
 
 test('로딩의 시작하기에서 곡을 전환하고 이후 대화와 선택 및 메뉴에서 재시작하지 않는다',()=>{
@@ -33,14 +33,14 @@ test('로딩의 시작하기에서 곡을 전환하고 이후 대화와 선택 �
     story.currentTime=87;
     for(const screen of [3,4,4,5,6,7,8,9,10,11,12,4]){h.music.followScreen(screen);h.music.unlock();h.tick();}
     assert.equal(story.currentTime,87);assert.equal(story.plays,1);assert(!story.paused);
-    assert(story.volume<=0.24 && story.volume>0.239);
+    assert(story.volume<=0.40 && story.volume>0.399);
 });
 
 test('클릭하면 음악만 즉시 작아지고 반복 클릭 뒤 원래 음량으로 돌아온다',()=>{
     const h=musicHarness(),[title]=h.players;h.music.unlock();h.tick(60);
-    h.music.duck();assert(title.volume<=0.28*0.22);h.time(200);h.tick(10);assert(title.volume<=0.28*0.22);
-    h.music.duck();h.time(400);h.tick();assert(title.volume<=0.28*0.22);
-    h.time(700);h.tick(60);assert(title.volume>0.279);assert.equal(title.plays,1);
+    h.music.duck();assert(title.volume<=0.45*0.22);h.time(200);h.tick(10);assert(title.volume<=0.45*0.22);
+    h.music.duck();h.time(400);h.tick();assert(title.volume<=0.45*0.22);
+    h.time(700);h.tick(60);assert(title.volume>0.449);assert.equal(title.plays,1);
 });
 
 test('음악을 끈 상태에서는 화면을 넘겨도 무음이며 다시 켜면 현재 곡을 이어 재생한다',async()=>{
@@ -56,10 +56,10 @@ test('전체 음량은 배경음악과 효과음에 함께 적용되며 0에서 
     const h=musicHarness(),[title]=h.players;h.music.unlock();h.tick(60);
     const changes=[];h.music.onVolumeChange(()=>changes.push(h.music.getEffectVolume()));
     h.music.setVolume(0.5);h.tick(60);
-    assert(Math.abs(title.volume-0.14)<0.001);
+    assert(Math.abs(title.volume-0.225)<0.001);
     assert.equal(h.music.getEffectVolume(),0.5);
     h.music.setVolume(-1);h.tick(60);assert.equal(title.volume,0);
-    h.music.setVolume(9);h.tick(60);assert(title.volume>0.279 && title.volume<=0.28);
+    h.music.setVolume(9);h.tick(60);assert(title.volume>0.449 && title.volume<=0.45);
     assert.deepEqual(changes,[1,0.5,0,1]);
 });
 
@@ -71,16 +71,16 @@ test('음소거와 해제는 음악 위치와 지정한 음량을 보존하고 �
     h.music.followScreen(11);assert.equal(title.currentTime,87);
     h.music.toggleMute();h.tick(60);
     assert(!h.music.isMuted());assert.equal(h.music.getVolume(),0.4);
-    assert(Math.abs(title.volume-0.112)<0.001);
+    assert(Math.abs(title.volume-0.18)<0.001);
     assert.equal(title.currentTime,87);assert.equal(title.plays,1);
     h.music.toggleMute();h.music.setVolume(0.7);h.tick(60);
-    assert(!h.music.isMuted());assert(Math.abs(title.volume-0.196)<0.001);
+    assert(!h.music.isMuted());assert(Math.abs(title.volume-0.315)<0.001);
 });
 
 test('장면 목소리가 나오는 동안 음악만 낮추고 끝나면 재생 위치를 유지하며 복구한다',()=>{
     const h=musicHarness(),[title]=h.players;h.music.unlock();h.tick(60);title.currentTime=37;
-    h.music.setNarrationActive(true);h.tick(60);assert(Math.abs(title.volume-.126)<.001);
-    h.music.duck();h.time(400);h.tick(60);assert(Math.abs(title.volume-.126)<.001);
-    h.music.setNarrationActive(false);h.tick(60);assert(title.volume>.279);
+    h.music.setNarrationActive(true);h.tick(60);assert(Math.abs(title.volume-.2025)<.001);
+    h.music.duck();h.time(400);h.tick(60);assert(Math.abs(title.volume-.2025)<.001);
+    h.music.setNarrationActive(false);h.tick(60);assert(title.volume>.449);
     assert.equal(title.currentTime,37);assert.equal(title.plays,1);
 });

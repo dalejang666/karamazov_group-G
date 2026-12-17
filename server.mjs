@@ -14,7 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { replayEndingRequest } from './ending-replay.mjs';
-import { parseEndingResponse, validateEndingAmounts, validateRequiredFacts } from './ending-response.mjs';
+import { parseEndingResponse, validateEndingAmounts, validateRequiredFacts, validateChoiceNarration } from './ending-response.mjs';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 
@@ -161,7 +161,7 @@ async function generateEnding(prompt, lengthTarget, payload, paragraphPlan, requ
             try {
                 const raw = await callGemini(model, nextPrompt);
                 let text;
-                try { text=parseEndingResponse(raw,scenes,paragraphPlan); validateEndingAmounts(text,payload); validateRequiredFacts(text,requiredFacts); }
+                try { text=parseEndingResponse(raw,scenes,paragraphPlan); validateEndingAmounts(text,payload); validateRequiredFacts(text,requiredFacts); validateChoiceNarration(text,payload); }
                 catch (error) {
                     nextPrompt=prompt+'\n\n직전 응답 검토 결과: '+error.message+' paragraphs 세 개 안에 완성된 본문 text와 scenes를 넣고 '+scenes.join(', ')+'를 빠짐없이 연결하라. 같은 문장을 복사하지 말고 해당 선택의 고유한 영향을 본문으로 써라. JSON을 다시 작성하라.';
                     throw new GeminiError('coverage',0,error.message);

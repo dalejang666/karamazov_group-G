@@ -52,7 +52,7 @@ test('선택한 네 목소리와 낮춘 속도를 적용하고 전체 음소거�
         h.narration.show(character,'page1',catalogue.entries[0].source,'reading');
         const player=h.players.at(-1);assert.equal(player.playbackRate,rate);assert.equal(player.preservesPitch,false);
         assert(player.src.includes('/'+character+'/'));h.volume(0);assert.equal(player.volume,0);
-        h.volume(.5);assert.equal(player.volume,.425);
+        h.volume(.5);assert.equal(player.volume,.5);
     }
 });
 

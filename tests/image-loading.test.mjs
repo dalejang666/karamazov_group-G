@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 
-function harness(fetch,loadImage) {
+function harness(fetch,loadImage,abortSignal=AbortSignal) {
     const created=[],revoked=[];
     const source=fs.readFileSync(new URL('../karamazov/sketch.js',import.meta.url),'utf8');
-    const context=vm.createContext({fetch,loadImage,URL:{
+    const context=vm.createContext({fetch,loadImage,AbortSignal:abortSignal,URL:{
         createObjectURL(blob){created.push(blob);return 'blob:picture';},
         revokeObjectURL(url){revoked.push(url);}
     }});
@@ -27,6 +27,17 @@ test('한 번 받은 이미지 본문이 완료된 뒤 로컬 주소로 p5에 �
     finishDownload(blob);await pending;
     assert.deepEqual(decodes,['blob:picture']);assert.equal(loaded.length,1);
     assert.deepEqual(h.created,[blob]);assert.deepEqual(h.revoked,['blob:picture']);assert.equal(errors.length,0);
+});
+
+test('응답이 멈춘 이미지 다운로드를 제한 시간 뒤 중단하고 실패로 처리한다',async()=>{
+    const controller=new AbortController();let deadline;const errors=[];
+    const h=harness((path,{signal})=>new Promise((resolve,reject)=>{
+        signal.addEventListener('abort',()=>reject(new Error('image timeout')));
+        setTimeout(()=>controller.abort(),5);
+    }),()=>assert.fail('Unexpected decode'),{timeout(ms){deadline=ms;return controller.signal;}});
+    await h.load('assets/stalled.png',()=>assert.fail('Unexpected success'),error=>errors.push(error));
+    assert.equal(deadline,45000);
+    assert.equal(errors.length,1);assert.equal(errors[0].message,'image timeout');
 });
 
 test('이미지 응답 실패는 p5에서 다시 요청하지 않고 실패 콜백으로 전달한다',async()=>{

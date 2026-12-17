@@ -3,7 +3,7 @@
         title: new Audio('assets/audio/rachmaninoff-elegie.mp3'),
         story: new Audio('assets/audio/tchaikovsky-october.mp3')
     };
-    const levels = {title:0.28, story:0.24};
+    const levels = {title:0.45, story:0.40};
     let stage='title', enabled=true, unlocked=false, duckUntil=0;
     let volume=1, muted=false, narrationActive=false;
     const volumeListeners=new Set();
