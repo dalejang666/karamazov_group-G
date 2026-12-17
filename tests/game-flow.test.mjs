@@ -215,10 +215,31 @@ test('일시정지 북마크 아래에는 작은 ESC 안내를 표시한다',()=
 });
 
 test('캐릭터 로딩에 좌우 방향키와 스페이스 및 클릭과 ESC 안내를 표시한다',()=>{
-    const h=harness(),labels=[];h.context.uiText=value=>labels.push(String(value));h.context.uiTab=()=>{};
+    const h=harness(),labels=[],positions=[];
+    h.context.uiText=(value,x,y,size,col,align)=>{labels.push(String(value));positions.push({text:String(value),x,align});};h.context.uiTab=()=>{};
     h.run('screen=11;loadingBookScreen();');
     const text=labels.join('\n');
     for(const phrase of ['좌우 방향키','이전 / 다음','스페이스바','다음 페이지','클릭','ESC','일시정지'])assert(text.includes(phrase));
+    const guide=positions.find(row=>row.text.includes('좌우 방향키'));
+    assert.equal(guide.x,h.run('BOOK.R.x+BOOK.R.w/2'));assert.equal(guide.align,'center');
+});
+
+test('인물 선택 전 관계도는 기존 연결선과 가족 관계 표시를 유지한다',()=>{
+    const h=harness(),labels=[],lines=[];
+    h.context.translate=()=>{};h.context.scale=()=>{};
+    h.context.text=value=>labels.push(String(value));h.context.line=(...args)=>lines.push(args);
+    h.run('drawRelationship(BOOK.R);');
+    for(const label of ['표도르','드미트리','이반','알료샤','그루셴카','아버지','장남','차남','막내','연적','구애'])assert(labels.includes(label));
+    assert(lines.length>5);assert.equal(h.run('typeof introRelationshipLink'),'undefined');
+});
+
+test('진행 화면 버튼은 인물관계로 표시하고 첫 화면의 제목은 인물 관계도로 구분한다',()=>{
+    const h=harness(),labels=[];h.context.uiText=value=>labels.push(String(value));
+    h.run('selectedCharacter=1;screen=4;drawPlayTools();');
+    assert(labels.includes('인물관계'));assert(!labels.includes('인물관계도'));
+    h.context.uiPageTitle=value=>labels.push(value);h.context.uiTab=()=>{};h.context.drawRelationship=()=>{};
+    h.run('screen=1;typingIndex=storyText.length;storyScreen();');
+    assert(labels.includes('인물 관계도'));
 });
 
 test('관계도에서 다른 인물을 살펴봐도 플레이 인물과 선택은 바뀌지 않는다',()=>{
