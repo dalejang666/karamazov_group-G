@@ -937,6 +937,7 @@ function endingParagraphPlan(payload) {
 function confirmedEndingFacts(payload) {
     let s=payload.finalState, facts=[];
     if (payload.character==='드미트리') {
+        facts.push('카테리나가 친척에게 보내 달라며 드미트리에게 맡긴 원금은 3,000루블이다. 그중 드미트리가 쓰지 않고 남겨 둔 몫이 1,500루블이다.');
         facts.push(s.breakup==='direct'?'드미트리는 카테리나를 직접 만나 결별의 뜻을 말했다. 약혼을 유지하겠다고 말한 것이 아니다.':'드미트리는 알료샤에게 결별의 뜻을 전해 달라고 부탁했다.');
         facts.push(payload.choices.some(choice=>choice.scene==='C2' && choice.choice==='A')?'남겨 둔 1,500루블의 존재를 카테리나에게 미리 고백했다.':'처음 고백할 기회에는 남겨 둔 1,500루블을 숨겼다. 이후 반환하거나 수사에서 설명한 일까지 없애거나 끝까지 숨겼다고 단정하지 않는다.');
         facts.push(s.money_returned?'카테리나에게 1,500루블을 반환하고 확인서를 남겼다. 남은 빚은 1,500루블이다.':'카테리나에게 돈을 반환하지 않아 빚 3,000루블이 남았다.');
@@ -948,7 +949,7 @@ function confirmedEndingFacts(payload) {
     else if (payload.character==='그루셴카') {
         facts.push(s.travel?'그루셴카는 모크로예에 가서 옛 연인을 직접 만났다.':'그루셴카는 모크로예에 가지 않고 옛 연인을 만나지 않았다.');
         facts.push(s.murder?'표도르가 살해되고 드미트리가 체포되었다. 그루셴카가 살해한 것이 아니다.':'표도르와 그리고리는 무사하다. 살인 심문과 살인 재판을 만들지 않는다.');
-        facts.push('카테리나가 드미트리에게 친척에게 보내 달라며 맡긴 돈이지 그루셴카가 카테리나에게 맡긴 돈이 아니다. 그루셴카와 카테리나 사이의 새로운 금전 거래를 만들지 않는다.');
+        facts.push('카테리나와의 만남은 두 사람의 관계를 다룬다. 그루셴카가 카테리나에게 돈을 맡기거나 빌리는 사건은 없다.');
     }
     return facts;
 }
@@ -964,6 +965,7 @@ function referenceNarration(text, name) {
 function requiredEndingFacts(payload) {
     const s=payload.finalState, facts=[];
     if (payload.character==='드미트리') {
+        facts.push({paragraph:2,text:'카테리나가 드미트리에게 맡긴 돈은 3,000루블이었다.'});
         if (s.money_returned) facts.push({paragraph:2,text:'카테리나에게 1,500루블을 돌려주었고, 남은 빚은 1,500루블이었다.'});
         if (!s.murder) facts.push({paragraph:1,text:'표도르는 살아 있었고 살인 사건은 일어나지 않았다.'});
         if (payload.fixedEnding.id==='END_CONVICTED') {
@@ -1004,7 +1006,7 @@ function makeEndingRequest(payload) {
         '선택지의 현재형 문구를 그대로 복사하지 않는다. 전체를 원작 비교문과 같은 과거형 서술로 쓰고, 마지막 문단은 앞선 장면으로 되돌아가지 말고 fixedEnding의 최종 처지와 이후 관계를 마무리한다.',
         '아래 JSON은 참고 자료다. consequence와 fixedEnding에 남아 있는 나는, 내가, 내, 우리는 대본 속 화자의 말투이며 답변의 문체가 아니다. 그 문장을 그대로 복사하지 말고 인물의 이름이나 그 또는 그녀를 주어로 다시 서술한다.',
         JSON.stringify(material,null,2),
-        '다음 문장은 실제 검토에서 혼동이 생긴 돈의 액수, 생존 및 판결을 분명히 하기 위한 사실 문장이다. 지정된 문단에 한 글자도 바꾸지 않고 정확히 한 번 포함하고 주변 문장은 자연스럽게 이어 쓴다. 이 문장도 전체 본문 분량에 포함한다. 카테리나의 돈은 친척에게 보내 달라며 맡긴 돈이지 단순히 빌린 돈이 아니다. '+JSON.stringify(requiredFacts),
+        '다음 문장은 실제 검토에서 혼동이 생긴 돈의 액수, 생존 및 판결을 분명히 하기 위한 사실 문장이다. 지정된 문단에 한 글자도 바꾸지 않고 정확히 한 번 포함하고 주변 문장은 자연스럽게 이어 쓴다. 이 문장도 전체 본문 분량에 포함한다. '+JSON.stringify(requiredFacts),
         '출력은 아래 골격의 JSON 하나다. 각 text에 완성된 본문 한 문단을 쓴다. scenes는 해당 문단에 반드시 반영할 선택 목록이며 배치를 바꾸지 않는다. 모든 선택의 고유한 영향을 실제 본문에 담아야 한다. 목록에 번호만 넣고 영향을 쓰지 않는 것은 잘못이다. 같은 설명을 여러 문단에 복사하지 않는다. 독자에게는 text 세 개만 보여 준다.',
         JSON.stringify({paragraphs:template}),
         '최종 점검: 위 자료의 1인칭 말투를 복사하지 않았는가? 각 action을 반대로 서술하지 않았는가? 모든 선택의 고유한 후속 영향과 확정된 마지막 사건이 있는가? 드미트리는, 이반은, 알료샤는, 그루셴카는 등 3인칭 문장으로 작성한 JSON만 반환한다.'
