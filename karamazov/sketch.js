@@ -233,7 +233,7 @@ function loadingBookScreen() {
     uiText(ready ? '준비 완료' : complete ? '다시 불러와 주세요' : '불러오는 중…',R.x+R.w/2,R.y+215,32,UI_INK,CENTER,TOP);
     uiText(pictureProgress+'%',R.x+R.w/2,R.y+285,50,UI_INK,CENTER,TOP);
     uiText('조작 방법',R.x+R.w/2,R.y+380,30,UI_INK,CENTER,TOP);
-    uiText('좌우 방향키 (← / →): 이전 / 다음\n스페이스바 또는 ‘다음 페이지’ 클릭:\n다음 페이지로 진행\nESC: 일시정지',R.x+38,R.y+435,24,UI_INK);
+    uiText('좌우 방향키 (← / →): 이전 / 다음\n스페이스바 또는 ‘다음 페이지’ 클릭:\n다음 페이지로 진행\nESC: 일시정지',R.x+R.w/2,R.y+435,24,UI_INK,CENTER,TOP);
     if (complete && failedPictures.length) {
         uiText(failedPictures.length+'개 파일을 불러오지 못했습니다.',R.x+R.w/2,R.y+595,22,UI_INK,CENTER,TOP);
         uiTab(LOADING_RETRY);
@@ -315,24 +315,35 @@ function storyScreen() {
     uiTab(TAB_PREV);
     uiTab(TAB_NEXT);
 }
-function drawRelationship(page) {
-    const people=[
-        ['표도르','세 형제의 아버지. 드미트리와 재산과 구애 문제로 갈등한다.'],
-        ['드미트리','장남. 이반과 알료샤의 이복형이며 카테리나의 약혼자다.'],
-        ['이반','차남. 드미트리의 이복동생이며 알료샤와 어머니가 같다.'],
-        ['알료샤','막내. 수도원 수련생으로 형제들의 고민을 듣는다.'],
-        ['그루셴카','드미트리와 표도르의 구애를 받지만 누구와도 약속하지 않았다.']
-    ];
-    people.forEach(([name,detail],i)=>{
-        const y=page.y+175+i*107;
-        uiText(name,page.x+18,y,29,UI_INK);
-        uiTextBox(detail,page.x+175,y,page.w-195,100,23,UI_INK);
-    });
-    const r=introRelationshipLink();
-    uiText('인물별 자세히 보기',r.x+r.w/2,r.y+r.h/2,27,UI_INK,CENTER,CENTER);
-    hoverOutline(r.x,r.y,r.w,r.h);
+function relationBox(name,x,y) {
+    noStroke(); fill(65,52,40); rect(x,y,160,70,8);
+    fill(242,229,206); textSize(26); textAlign(CENTER,CENTER);
+    text(name,x+80,y+35);
 }
-function introRelationshipLink() { return {x:BOOK.R.x+15,y:BOOK.R.y+BOOK.R.h-83,w:BOOK.R.w-30,h:58}; }
+function drawRelationship(page) {
+    push();
+    translate(page.x+10, page.y+180);
+    scale((page.w-20)/640);
+    translate(-610,-200);
+    stroke(120,98,70); strokeWeight(2);
+    line(930,290,930,310); line(730,310,1130,310);
+    line(730,310,730,350); line(930,310,930,350); line(1130,310,1130,350);
+    stroke(150,80,50);
+    line(850,255,630,255); line(630,255,630,385); line(630,385,650,385);
+    stroke(140,105,50);
+    line(690,420,690,555); line(690,555,850,555);
+    line(850,555,838,548); line(850,555,838,562);
+    line(1010,255,1230,255); line(1230,255,1230,555); line(1230,555,1010,555);
+    line(1010,555,1022,548); line(1010,555,1022,562);
+    relationBox('표도르',850,220); relationBox('드미트리',650,350);
+    relationBox('이반',850,350); relationBox('알료샤',1050,350);
+    relationBox('그루셴카',850,520);
+    noStroke(); fill(UI_INK[0],UI_INK[1],UI_INK[2]); textSize(22); textAlign(CENTER,CENTER);
+    text('아버지',930,205); text('장남',730,440); text('차남',930,440);
+    text('막내',1130,440);
+    text('연적',730,235); text('구애',790,535); text('구애',1190,535);
+    pop();
+}
 
 // 6. 인물 선택 화면: 왼쪽 면에 두 명, 오른쪽 면에 두 명
 function characterCards() {
@@ -642,9 +653,7 @@ function mousePressed() {
     if (screen===0) {
         if (hit(...START_BOOK)) { bookOpening=millis(); }
     } else if (screen===1) {
-        const r=introRelationshipLink();
-        if (hit(r.x,r.y,r.w,r.h)) openRouteRelationships(0);
-        else if (uiTabHit(TAB_PREV)) screen=0;
+        if (uiTabHit(TAB_PREV)) screen=0;
         else if (uiTabHit(TAB_NEXT)) { screen=2; selectedCharacter=0; }
         else typingIndex=storyText.length;
     } else if (screen===2) {
@@ -1300,7 +1309,7 @@ function drawPlayTools() {
     if (hasRouteRelationships()) {
         fill(37,29,24,220); stroke(181,151,106); strokeWeight(2);
         rect(RELATION_BUTTON.x,RELATION_BUTTON.y,RELATION_BUTTON.w,RELATION_BUTTON.h,6);
-        uiText(screen===12?'돌아가기':'인물관계도',1687,51,26,UI_WHITE,CENTER,CENTER);
+        uiText(screen===12?'돌아가기':'인물관계',1687,51,26,UI_WHITE,CENTER,CENTER);
         hoverOutline(RELATION_BUTTON.x,RELATION_BUTTON.y,RELATION_BUTTON.w,RELATION_BUTTON.h);
     }
     fill(37,29,24,220); noStroke(); rect(RESET_BUTTON.x,RESET_BUTTON.y,RESET_BUTTON.w,RESET_BUTTON.h,8);
